@@ -34,10 +34,10 @@ import { ErrorState } from "@/components/feedback";
 import type { CardTone } from "@/theme/palette";
 import { getErrorMessage } from "@/utils/error";
 import { useMedicalHistory } from "../hooks";
-import { dayLabel, istToday, timeLabel, titleCase } from "../format";
+import { shortDay, istToday, timeLabel, titleCase } from "../format";
 import { TIMING_LABEL } from "../components/HistoryViews";
 import { OthersHiddenLine } from "../components/RecordAccess";
-import { RecordsFrame, Muted } from "./RecordsKit";
+import { RecordsFrame, Muted, StatTile, StatTileRow } from "./RecordsKit";
 import { consultationOf, courseOf, medicineKey, rxDay, signedRx, visitOf, type CourseStatus } from "./derive";
 import type { HistoryRx, MedicalHistory, VisitRxItem } from "@/types/emr";
 
@@ -259,24 +259,24 @@ function Loaded({ h }: { h: MedicalHistory }) {
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+      <Stack spacing={1} sx={{ minWidth: 0 }}>
         <OthersHiddenLine category="medications" />
 
         {/* Summary cards — counted from the records */}
-        <Box sx={{ display: "grid", gap: 1.25, gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", md: "repeat(4, minmax(0,1fr))" } }}>
-          <Stat tone="green" icon="FiPackage" label="Current Medicines" value={String(new Set(current.map((e) => medicineKey(e.item))).size)} note="Within prescribed duration" />
-          <Stat tone="blue" icon="FiFileText" label="Total Prescriptions" value={`${rxAll.length}${h.capped.prescriptions ? "+" : ""}`} note={`${events.length} medicine line${events.length === 1 ? "" : "s"}`} />
-          <Stat tone="orange" icon="FiEdit3" label="Modified Medicines" value="—" note="Per-medicine changes not recorded" />
-          <Stat tone="purple" icon="FiSlash" label="Discontinued Medicines" value="—" note="Not recorded by the system" />
-        </Box>
+        <StatTileRow>
+          <StatTile tone="green" icon="FiPackage" label="Current Medicines" value={String(new Set(current.map((e) => medicineKey(e.item))).size)} />
+          <StatTile tone="blue" icon="FiFileText" label="Total Prescriptions" value={`${rxAll.length}${h.capped.prescriptions ? "+" : ""}`} />
+          <StatTile tone="orange" icon="FiEdit3" label="Modified Medicines" value="—" />
+          <StatTile tone="purple" icon="FiSlash" label="Discontinued Medicines" value="—" />
+        </StatTileRow>
 
         {events.length === 0 ? (
           <Panel title="Medicine Timeline" icon="FiClock" tone="blue">
             <EmptyBlock icon="FiPackage" title="No signed prescriptions yet" text="No signed prescription is available for you to see for this patient." />
           </Panel>
         ) : (
-          <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-            <Box sx={{ display: "grid", gap: 1.5, alignItems: "start", minWidth: 0, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,7fr) minmax(0,3fr)" } }}>
+          <Stack spacing={1} sx={{ minWidth: 0 }}>
+            <Box sx={{ display: "grid", gap: 1, alignItems: "start", minWidth: 0, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,1fr) 340px", xl: "minmax(0,1fr) 380px" } }}>
               <Panel
                 title="Medicine Timeline"
                 icon="FiClock"
@@ -318,10 +318,12 @@ function Loaded({ h }: { h: MedicalHistory }) {
                     {filtered.length === 0 ? (
                       <EmptyBlock icon="FiSearch" title="No matching events" text="No medicine event matches these filters." />
                     ) : (
-                      <Box component="ol" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 0.75, containerType: "inline-size" }}>
+                      <Box sx={{ maxHeight: { lg: "calc(100dvh - 330px)" }, minHeight: { lg: 220 }, overflowY: { lg: "auto" }, pr: { lg: 0.5 } }}>
+                      <Box component="ol" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 0.5, containerType: "inline-size" }}>
                         {filtered.slice(0, shown).map((e) => (
                           <TimelineRow key={e.key} e={e} selected={selected?.key === e.key} onOpen={() => open(e)} />
                         ))}
+                      </Box>
                       </Box>
                     )}
                     {shown < filtered.length && (
@@ -338,7 +340,7 @@ function Loaded({ h }: { h: MedicalHistory }) {
               <Stack
                 ref={detailsRef}
                 spacing={1}
-                sx={{ minWidth: 0, scrollMarginTop: 12, position: { lg: "sticky" }, top: { lg: 12 }, maxHeight: { lg: "calc(100vh - 24px)" }, overflowY: { lg: "auto" }, overscrollBehavior: "contain" }}
+                sx={{ minWidth: 0, scrollMarginTop: 12, position: { lg: "sticky" }, top: { lg: 12 }, maxHeight: { lg: "calc(100dvh - 300px)" }, overflowY: { lg: "auto" }, overscrollBehavior: "contain" }}
               >
                 <Panel title="Current Medicine List" icon="FiPackage" tone="green" hint={current.length ? `${current.length} active` : undefined}>
                   {current.length === 0 ? (
@@ -351,7 +353,7 @@ function Loaded({ h }: { h: MedicalHistory }) {
               </Stack>
             </Box>
 
-            <Box sx={{ display: "grid", gap: 1.5, alignItems: "start", minWidth: 0, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,52fr) minmax(0,28fr) minmax(0,20fr)" } }}>
+            <Box sx={{ display: "grid", gap: 1, alignItems: "start", minWidth: 0, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,52fr) minmax(0,28fr) minmax(0,20fr)" } }}>
               <Panel title="Current Medication List" icon="FiPackage" tone="green">
                 {current.length === 0 ? (
                   <EmptyBlock icon="FiPackage" title="No current medicines" text="No medicine is currently within its prescribed duration." />
@@ -391,7 +393,7 @@ function Panel({
   const t = CARD_TONES[tone];
   return (
     <Paper elevation={0} component="section" sx={{ borderRadius: "13px", border: 1, borderColor: CARD_BORDER, bgcolor: "#FFFFFF", boxShadow: CARD_SHADOW, minWidth: 0, overflow: "hidden" }}>
-      <Stack direction="row" useFlexGap sx={{ alignItems: "center", gap: 1, px: { xs: 1.25, sm: 1.5 }, py: 1, borderBottom: 1, borderColor: "#E3ECFB", bgcolor: "#F7FAFF", flexWrap: "wrap" }}>
+      <Stack direction="row" useFlexGap sx={{ alignItems: "center", gap: 1, px: { xs: 1, sm: 1.25 }, py: 0.75, borderBottom: 1, borderColor: "#E3ECFB", bgcolor: "#F7FAFF", flexWrap: "wrap" }}>
         <Box sx={{ width: 28, height: 28, borderRadius: "50%", bgcolor: t.bg, color: t.fg, border: 1, borderColor: t.border, display: "grid", placeItems: "center", flexShrink: 0 }}>
           <Icon name={icon} size={14} />
         </Box>
@@ -399,23 +401,7 @@ function Panel({
         {hint ? <Typography sx={{ ...subtle, flex: 1, minWidth: 60 }}>{hint}</Typography> : <Box sx={{ flex: 1 }} />}
         {actions}
       </Stack>
-      <Box sx={{ p: { xs: 1.25, sm: 1.5 }, minWidth: 0 }}>{children}</Box>
-    </Paper>
-  );
-}
-
-function Stat({ tone, icon, label, value, note }: { tone: CardTone; icon: string; label: string; value: string; note: string }) {
-  const t = CARD_TONES[tone];
-  return (
-    <Paper elevation={0} sx={{ p: 1.5, minHeight: 84, borderRadius: "12px", border: 1, borderColor: t.border, bgcolor: t.bg, boxShadow: SOFT, minWidth: 0, display: "flex", alignItems: "center", gap: 1.25 }}>
-      <Box sx={{ width: 44, height: 44, borderRadius: "50%", bgcolor: "#FFFFFF", color: t.fg, border: 1, borderColor: t.border, display: "grid", placeItems: "center", flexShrink: 0 }}>
-        <Icon name={icon} size={20} />
-      </Box>
-      <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ color: NAVY, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3 }}>{label}</Typography>
-        <Typography sx={{ color: t.heading, fontWeight: 800, fontSize: 26, lineHeight: 1.15 }}>{value}</Typography>
-        <Typography sx={{ color: MUTED, fontSize: 11, lineHeight: 1.3 }}>{note}</Typography>
-      </Box>
+      <Box sx={{ p: { xs: 1, sm: 1 }, minWidth: 0 }}>{children}</Box>
     </Paper>
   );
 }
@@ -461,7 +447,7 @@ function TimelineRow({ e, selected, onOpen }: { e: MedEvent; selected: boolean; 
         component="button"
         type="button"
         onClick={onOpen}
-        aria-label={`Open details: ${e.item.medicineName}, ${dayLabel(e.day)}`}
+        aria-label={`Open details: ${e.item.medicineName}, ${shortDay(e.day)}`}
         aria-pressed={selected}
         sx={{
           all: "unset",
@@ -492,7 +478,7 @@ function TimelineRow({ e, selected, onOpen }: { e: MedEvent; selected: boolean; 
         }}
       >
         <Box sx={{ gridArea: "date", display: "flex", alignItems: "baseline", gap: 0.75, flexWrap: "wrap", "@container (min-width: 760px)": { display: "block" } }}>
-          <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: NAVY, lineHeight: 1.3 }}>{dayLabel(e.day)}</Typography>
+          <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: NAVY, lineHeight: 1.3 }}>{shortDay(e.day)}</Typography>
           {e.time && <Typography sx={{ ...subtle, fontSize: 11 }}>{e.time}</Typography>}
         </Box>
         <Box sx={{ gridArea: "kind" }}><Badge tone={kind.tone} label={kind.label} /></Box>
@@ -548,7 +534,7 @@ function Legend() {
 /** Compact right-column list of medicines still within their prescribed duration; shares the timeline's selection. */
 function CompactCurrentList({ rows, selectedKey, onOpen }: { rows: MedEvent[]; selectedKey: string | null; onOpen: (e: MedEvent) => void }) {
   return (
-    <Box component="ul" aria-label="Current medicines" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 0.5, maxHeight: 240, overflowY: "auto", pr: 0.25 }}>
+    <Box component="ul" aria-label="Current medicines" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 0.5, maxHeight: 200, overflowY: "auto", pr: 0.25 }}>
       {rows.map((e) => {
         const sel = selectedKey === e.key;
         return (
@@ -640,7 +626,7 @@ function CurrentList({ rows, onOpen }: { rows: MedEvent[]; onOpen: (e: MedEvent)
                 </td>
                 <td>{doseFreq(e.item) ?? "—"}</td>
                 <td><StatusChip s={e.status} /></td>
-                <td style={{ whiteSpace: "nowrap" }}>{dayLabel(e.day)}</td>
+                <td style={{ whiteSpace: "nowrap" }}>{shortDay(e.day)}</td>
               </tr>
             ))}
           </tbody>
@@ -657,7 +643,7 @@ function Insights({ h, events, current, completed }: { h: MedicalHistory; events
   const doctors = new Set(events.map((e) => e.doctorId ?? e.doctorName));
   const lines: string[] = [];
   lines.push(`${current} medicine line${current === 1 ? " is" : "s are"} within the prescribed duration.`);
-  if (latest) lines.push(`The latest prescription (${rxLabel(latest.rx)}) was recorded on ${dayLabel(latest.day)} by ${latest.doctorName}.`);
+  if (latest) lines.push(`The latest prescription (${rxLabel(latest.rx)}) was recorded on ${shortDay(latest.day)} by ${latest.doctorName}.`);
   if (rx.length > 0) lines.push(`${rx.length} signed prescription${rx.length === 1 ? "" : "s"}, from ${doctors.size} prescriber${doctors.size === 1 ? "" : "s"}.`);
   if (completed) lines.push(`${completed} medicine line${completed === 1 ? " has" : "s have"} completed the prescribed duration.`);
   const amended = rx.filter((r) => r.version > 1).length;
@@ -704,7 +690,7 @@ function ByDoctor({ events, onOpen }: { events: MedEvent[]; onOpen: (e: MedEvent
         evs.slice().sort((a, b) => b.at.localeCompare(a.at)).forEach((e) => (byRx.get(e.rx.id) ?? byRx.set(e.rx.id, []).get(e.rx.id)!).push(e));
         const specialty = [...new Set(evs.flatMap((e) => e.specialties))].join(", ");
         const clinics = [...new Set(evs.map((e) => e.clinic).filter((c): c is string => Boolean(c)))].join(", ");
-        const dates = [...new Set(evs.map((e) => dayLabel(e.day)))];
+        const dates = [...new Set(evs.map((e) => shortDay(e.day)))];
         const photo = evs.find((x) => x.photoUrl) ?? first;
         return (
           <Paper key={first.doctorId ?? first.doctorName} elevation={0} sx={{ borderRadius: 3, border: 1, borderColor: CARD_BORDER, boxShadow: CARD_SHADOW, overflow: "hidden", minWidth: 0 }}>
@@ -737,7 +723,7 @@ function ByDoctor({ events, onOpen }: { events: MedEvent[]; onOpen: (e: MedEvent
                       </Box>
                       <Typography sx={{ fontWeight: 800, fontSize: 12.5, color: CARD_TONES.blue.heading }}>{rxLabel(e0.rx)}</Typography>
                       <Typography sx={{ ...subtle, fontSize: 11 }}>
-                        {dayLabel(e0.day)}
+                        {shortDay(e0.day)}
                         {e0.consultationId ? ` · Consultation #${e0.consultationId}` : " · Walk-in"}
                         {e0.diagnosis ? ` · Dx: ${e0.diagnosis}` : ""}
                       </Typography>
@@ -801,8 +787,8 @@ function MedDetails({ e, all, onClose }: { e: MedEvent; all: MedEvent[]; onClose
   const facts: { k: string; v: string | null }[] = [
     { k: "Prescription ID", v: rxLabel(e.rx) },
     { k: "Consultation ID", v: e.consultationId ? `#${e.consultationId}` : "Walk-in" },
-    { k: "Start date", v: e.start ? dayLabel(e.start) : null },
-    { k: "End date", v: e.end ? dayLabel(e.end) : null },
+    { k: "Start date", v: e.start ? shortDay(e.start) : null },
+    { k: "End date", v: e.end ? shortDay(e.end) : null },
     { k: "Dosage", v: i.dosage },
     { k: "Frequency", v: i.frequency },
     { k: "Duration", v: durationText(i) },
@@ -876,7 +862,7 @@ function MedDetails({ e, all, onClose }: { e: MedEvent; all: MedEvent[]; onClose
                   <Box sx={{ pb: 1.1, minWidth: 0 }}>
                     <Stack direction="row" useFlexGap sx={{ alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
                       <Typography sx={{ fontSize: 12, fontWeight: 700, color: NAVY }}>{amended ? "Prescription amended" : "Prescription created"}</Typography>
-                      <Typography sx={{ ...subtle, fontSize: 10.5 }}>{dayLabel(x.day)}{x.time ? ` · ${x.time}` : ""}</Typography>
+                      <Typography sx={{ ...subtle, fontSize: 10.5 }}>{shortDay(x.day)}{x.time ? ` · ${x.time}` : ""}</Typography>
                     </Stack>
                     <Typography sx={{ fontSize: 11.5, color: "#3D4B6B", lineHeight: 1.4 }}>
                       {x.doctorName} · {rxLabel(x.rx)} · {medLabel(x.item)}

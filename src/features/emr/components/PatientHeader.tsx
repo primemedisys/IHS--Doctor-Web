@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { AccentTile } from "@/components/common/AccentTile";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -7,8 +8,8 @@ import Chip from "@mui/material/Chip";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
+import { alpha } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
-import { FiAlertTriangle } from "react-icons/fi";
 import { getInitials } from "@/utils/format";
 import { CARD_TONES, type CardTone } from "@/theme/palette";
 import { dayLabel, instantLabel, titleCase, VITAL_TONE } from "../format";
@@ -77,9 +78,6 @@ const VITAL_CARD_TONE: Partial<Record<VitalKey, CardTone>> = {
   headCircumferenceCm: "teal",
 };
 
-/** The day a reading was taken (`recordedOn` is always set; compared as YYYY-MM-DD). */
-const readingDay = (v: LatestVital) => v.recordedOn.slice(0, 10);
-
 /** One strip entry: value + its verdict, BP as "sys/dia" (or the legacy string). */
 function reading(ws: EmrWorkspace, key: VitalKey): { value: string; v: LatestVital; status: VitalStatus; label?: string | null } | null {
   const L = ws.latestVitals;
@@ -101,17 +99,13 @@ function reading(ws: EmrWorkspace, key: VitalKey): { value: string; v: LatestVit
  * record; a vital never measured reads "—" (never an invented number), and
  * each value carries the time it was measured.
  */
-export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
+export function PatientHeader({ ws, afterProfile }: { ws: EmrWorkspace; afterProfile?: ReactNode }) {
   const p = ws.patient;
   const enc = ws.encounter;
   const latestTimes = Object.values(ws.latestVitals)
     .map((v) => v?.recordedAt ?? v?.recordedOn)
     .filter(Boolean) as string[];
   const newest = latestTimes.sort().at(-1);
-  const newestDay = Object.values(ws.latestVitals).reduce<string | null>((max, v) => {
-    const d = v ? readingDay(v) : null;
-    return d && (!max || d > max) ? d : max;
-  }, null);
 
   const visitText = enc
     ? `#${enc.bookingId} · ${dayLabel(enc.date)} · ${enc.appointmentType === "video" ? "Video" : "In-clinic"}${
@@ -131,47 +125,27 @@ export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
   ];
 
   return (
-    <Paper variant="outlined" sx={{ overflow: "hidden", minWidth: 0 }}>
+    <Paper variant="outlined" sx={(t) => ({ overflow: "hidden", minWidth: 0, borderRadius: `${t.tokens.radius.xl}px` })}>
       {/* ── Identity ─────────────────────────────────────────────────────── */}
       <Box
         sx={{
-          p: { xs: 2, md: 2.5 },
+          p: { xs: 1.5, md: 2 },
           display: "grid",
-          gap: { xs: 1.5, md: 3 },
+          gap: { xs: 1.25, md: 2.5 },
           alignItems: "start",
           gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(240px, 300px) minmax(0, 1fr)" },
         }}
       >
         <Stack direction="row" spacing={1.5} sx={{ minWidth: 0, alignItems: "center" }}>
-          <Avatar src={p.avatarUrl ?? undefined} sx={{ width: 64, height: 64, fontSize: 22, bgcolor: "secondary.main" }}>
+          <Avatar src={p.avatarUrl ?? undefined} sx={{ width: 52, height: 52, fontSize: 18, bgcolor: "secondary.main" }}>
             {getInitials(p.name)}
           </Avatar>
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="h5" component="h1" sx={{ fontWeight: 700, lineHeight: 1.25, color: "text.primary" }}>
+            <Typography variant="h6" component="h1" sx={{ fontWeight: 700, lineHeight: 1.25, color: "text.primary", fontSize: { xs: 17, md: 19 } }}>
               {p.name}
             </Typography>
             <Stack direction="row" useFlexGap sx={{ mt: 0.5, flexWrap: "wrap", gap: 0.5 }}>
               {p.gender && <Chip size="small" label={titleCase(p.gender)} sx={{ height: 22 }} />}
-              {p.allergies.length ? (
-                p.allergies.map((a) => (
-                  <Chip
-                    key={a.name}
-                    size="small"
-                    color="error"
-                    icon={<FiAlertTriangle />}
-                    label={`Allergy: ${a.name}${a.severity ? ` (${a.severity})` : ""}`}
-                    sx={{ height: 24, fontWeight: 700, border: 1, borderColor: "error.light" }}
-                  />
-                ))
-              ) : (
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  color={p.noKnownAllergies ? "success" : "default"}
-                  label={p.noKnownAllergies ? "No known allergies" : "Allergies not recorded"}
-                  sx={{ height: 22 }}
-                />
-              )}
             </Stack>
           </Box>
         </Stack>
@@ -182,10 +156,10 @@ export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
             m: 0,
             display: "grid",
             gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
-            columnGap: 3,
-            rowGap: 1.5,
-            "& dt": { fontSize: 11.5, fontWeight: 500, letterSpacing: "0.02em", textTransform: "uppercase", color: "text.secondary", lineHeight: 1.4 },
-            "& dd": { m: 0, mt: 0.25, fontSize: 14, fontWeight: 600, lineHeight: 1.4, color: "text.primary", overflowWrap: "anywhere" },
+            columnGap: 2,
+            rowGap: 1,
+            "& dt": { fontSize: 11, fontWeight: 500, letterSpacing: "0.02em", textTransform: "uppercase", color: "text.secondary", lineHeight: 1.4 },
+            "& dd": { m: 0, mt: 0.25, fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, color: "text.primary", overflowWrap: "anywhere" },
           }}
         >
           {facts.map((f) => (
@@ -198,8 +172,8 @@ export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
       </Box>
 
       {/* ── Latest vitals: a borderless label-over-value grid ───────────── */}
-      <Box sx={{ borderTop: 1, borderColor: "divider", px: { xs: 2, md: 2.5 }, pt: 1.75, pb: 2 }}>
-        <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "baseline", mb: 1.25, flexWrap: "wrap" }}>
+      <Box sx={{ borderTop: 1, borderColor: "divider", px: { xs: 1.5, md: 2 }, pt: 1.25, pb: 1.5 }}>
+        <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "baseline", mb: 0.75, flexWrap: "wrap" }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <AccentTile icon="FiActivity" accent="teal" size={28} iconSize={15} />
             <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, color: "text.primary" }}>
@@ -214,7 +188,7 @@ export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
             Abnormal values take the colour (and the word) of the existing
             clinical reference-range verdict. A reading older than the newest
             one says which day it is from. */}
-        <Stack spacing={1.75}>
+        <Stack spacing={1}>
           {SUMMARY_ROWS.map((row) => (
             <Box
               key={row.label}
@@ -223,20 +197,18 @@ export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
               sx={{
                 m: 0,
                 display: "grid",
-                columnGap: 2,
-                rowGap: 1.5,
+                columnGap: 0.75,
+                rowGap: 0.75,
                 gridTemplateColumns: VITALS_COLUMNS,
-                "& dt": { fontSize: 11.5, fontWeight: 500, color: "text.secondary", lineHeight: 1.35, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-                "& dd": { m: 0, mt: 0.25, fontSize: 16, fontWeight: 600, lineHeight: 1.3, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
+                "& dt": { fontSize: 10.5, fontWeight: 500, color: "text.secondary", lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+                "& dd": { m: 0, mt: 0.25, fontSize: 14, fontWeight: 700, lineHeight: 1.2, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
               }}
             >
               {row.fields.map((f) => {
                 const r = reading(ws, f.key);
                 const tone = r && r.status ? VITAL_TONE[r.status] : null;
                 const abnormal = Boolean(r && r.status !== "normal" && r.status !== "unknown");
-                const day = r ? readingDay(r.v) : null;
-                const older = Boolean(day && newestDay && day !== newestDay);
-                const card = CARD_TONES[VITAL_CARD_TONE[f.key] ?? "gray"];
+                                                const card = CARD_TONES[VITAL_CARD_TONE[f.key] ?? "gray"];
                 return (
                   <Tooltip
                     key={f.key}
@@ -247,11 +219,15 @@ export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
                       sx={{
                         minWidth: 0,
                         px: 0.75,
-                        py: 0.6,
+                        py: 0.35,
                         borderRadius: 1.25,
-                        bgcolor: card.bg,
+                        bgcolor: abnormal && tone && tone !== "info" ? (theme) => alpha(theme.palette[tone].main, 0.08) : card.bg,
                         border: 1,
-                        borderColor: card.border,
+                        borderColor: abnormal && tone ? `${tone}.main` : card.border,
+                        borderLeftWidth: abnormal && tone ? 4 : 1,
+                        transition: "box-shadow 150ms, transform 150ms",
+                        "&:hover": { transform: "translateY(-1px)", boxShadow: `0 3px 8px ${alpha(card.fg, 0.2)}` },
+                        "@media (prefers-reduced-motion: reduce)": { transition: "none", "&:hover": { transform: "none" } },
                       }}
                     >
                       <Box component="dt" sx={{ color: `${card.fg} !important` }}>{f.label}</Box>
@@ -267,10 +243,6 @@ export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
                         <Typography component="span" sx={{ display: "block", fontSize: 11, fontWeight: 700, lineHeight: 1.3, color: tone ? `${tone}.main` : undefined }}>
                           {r.label ?? titleCase(r.status)}
                         </Typography>
-                      ) : older ? (
-                        <Typography component="span" sx={{ display: "block", fontSize: 11, lineHeight: 1.3, color: card.fg }}>
-                          {dayLabel(day)}
-                        </Typography>
                       ) : null}
                     </Box>
                   </Tooltip>
@@ -280,6 +252,9 @@ export function PatientHeader({ ws }: { ws: EmrWorkspace }) {
           ))}
         </Stack>
       </Box>
+
+      {/* ── Allergy alert: under the vitals, as small cards ──────────────── */}
+      {afterProfile ? <Box sx={{ borderTop: 1, borderColor: "divider", px: { xs: 1.5, md: 2 }, py: 1.25 }}>{afterProfile}</Box> : null}
     </Paper>
   );
 }

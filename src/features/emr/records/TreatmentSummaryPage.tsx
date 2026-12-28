@@ -29,10 +29,10 @@ import { ErrorState } from "@/components/feedback";
 import { prescriptionService } from "@/features/prescriptions/services/prescription.service";
 import { getErrorMessage } from "@/utils/error";
 import { useMedicalHistory } from "../hooks";
-import { dayLabel, istToday } from "../format";
+import { shortDay as dayLabel, istToday } from "../format";
 import { MedicinesTable } from "../components/HistoryViews";
 import { OthersHiddenLine } from "../components/RecordAccess";
-import { RecordsFrame, Section, StatRow, Muted, Facts } from "./RecordsKit";
+import { RecordsFrame, Section, StatTile, StatTileRow, DataTable, type DataColumn, Muted, Facts } from "./RecordsKit";
 import { TimelinePanel } from "./TimelinePanel";
 import { consultationOf, courseOf, type Course, medicineKey, rxDay, signedRx, specialtyOf, visitOf } from "./derive";
 import type { EmrIdentity, HistoryRx, MedicalHistory } from "@/types/emr";
@@ -85,43 +85,135 @@ function Loaded({ h, patientId, patient }: { h: MedicalHistory; patientId: strin
   const distinct = new Set(all.flatMap((rx) => rx.items.map(medicineKey)));
   const rxCapped = h.capped.prescriptions ? "+" : "";
 
+  // Current prescriptions first, then older ones, newest first inside each group.
+  const ordered: (RxEntry & { isCurrent: boolean })[] = [
+    ...current.map((x) => ({ ...x, isCurrent: true })),
+    ...previous.map((x) => ({ ...x, isCurrent: false })),
+  ];
+  return <TreatmentBody h={h} patientId={patientId} patient={patient} doctor={doctor} setDoctor={setDoctor} doctors={doctors} ordered={ordered} stats={{ total: `${all.length}${rxCapped}`, distinct: distinct.size, active: activeMeds.size, last: dayLabel(rxDay(all[0] ?? ({} as HistoryRx))) }} />;
+}
+
+function TreatmentBody({ h, patientId, patient, doctor, setDoctor, doctors, ordered, stats }: {
+  h: MedicalHistory;
+  patientId: string;
+  patient: EmrIdentity;
+  doctor: string;
+  setDoctor: (v: string) => void;
+  doctors: string[];
+  ordered: (RxEntry & { isCurrent: boolean })[];
+  stats: { total: string; distinct: number; active: number; last: string };
+}) {
+  const [shown, setShown] = useState(12);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = openId ? ordered.find((x) => String(x.rx.id) === openId) ?? null : null;
+
+  const columns: DataColumn<RxEntry & { isCurrent: boolean }>[] = [
+    {
+      key: "date",
+      header: "Date",
+      width: "100px",
+      render: ({ rx }) => <Typography sx={{ fontWeight: 800, fontSize: 12.5 }}>{dayLabel(rxDay(rx))}</Typography>,
+    },
+    {
+      key: "rx",
+      header: "Prescription",
+      width: "136px",
+      render: ({ rx }) => <Typography sx={{ fontWeight: 700, fontSize: 12 }}>{rx.rxNumber ?? `#${rx.id}`}</Typography>,
+    },
+    {
+      key: "doctor",
+      header: "Prescribed by",
+      width: "20%",
+      render: ({ rx }) => {
+        const v = visitOf(h, rx.bookingId);
+        const sp = specialtyOf(v).join(", ");
+        return (
+          <>
+            <Typography sx={{ fontWeight: 700, fontSize: 12.5, lineHeight: 1.3 }}>{rx.doctor?.name ?? v?.doctor?.name ?? "Unknown doctor"}</Typography>
+            {sp && <Typography sx={{ fontSize: 10.5, color: "text.secondary" }}>{sp}</Typography>}
+          </>
+        );
+      },
+    },
+    {
+      key: "diagnosis",
+      header: "Related diagnosis",
+      width: "20%",
+      render: ({ rx }) => {
+        const c = consultationOf(h, rx.bookingId);
+        const structured = (c?.diagnoses ?? []).map((d) => d.title).filter((t): t is string => Boolean(t));
+        const dx = structured.length ? structured.join(", ") : rx.diagnosis ?? c?.rxDiagnosis ?? null;
+        return <Typography sx={{ fontSize: 12, color: dx ? "text.primary" : "text.secondary" }}>{dx ?? "—"}</Typography>;
+      },
+    },
+    {
+      key: "medicines",
+      header: "Medicines",
+      render: ({ rx }) =>
+        rx.noMedication && !rx.items.length ? (
+          <Typography sx={{ fontSize: 12, color: "text.secondary" }}>Medication not needed</Typography>
+        ) : (
+          <Typography sx={{ fontSize: 12 }}>{rx.items.map((i) => i.medicineName).join(", ") || "—"}</Typography>
+        ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      width: "118px",
+      render: ({ isCurrent }) => (
+        <Chip size="small" color={isCurrent ? "success" : "default"} variant="outlined" label={isCurrent ? "Current" : "Previous"} sx={{ height: 20, fontSize: 10.5 }} />
+      ),
+    },
+    {
+      key: "pdf",
+      header: "",
+      width: "72px",
+      render: ({ rx }) => (
+        <Button size="small" startIcon={<Icon name="FiDownload" size={13} />} onClick={(e) => { e.stopPropagation(); void openPdf(rx); }} sx={{ minWidth: 0, px: 0.75 }}>PDF</Button>
+      ),
+    },
+  ];
+
   return (
-    <Stack spacing={2}>
-      <StatRow
-        tone="green"
-        stats={[
-          { label: "Prescriptions", value: `${all.length}${rxCapped}` },
-          { label: "Distinct medicines", value: String(distinct.size) },
-          { label: "Within prescribed duration", value: String(activeMeds.size) },
-          { label: "Prescribers", value: String(doctors.length) },
-          { label: "Last prescribed", value: dayLabel(rxDay(all[0] ?? ({} as HistoryRx))) },
-        ]}
-      />
+    <Stack spacing={1}>
+      <StatTileRow cols={5}>
+        <StatTile tone="green" icon="FiFileText" label="Prescriptions" value={stats.total} />
+        <StatTile tone="blue" icon="FiPackage" label="Distinct medicines" value={String(stats.distinct)} />
+        <StatTile tone="teal" icon="FiCheckCircle" label="Within prescribed duration" value={String(stats.active)} />
+        <StatTile tone="purple" icon="FiUsers" label="Prescribers" value={String(doctors.length)} />
+        <StatTile tone="orange" icon="FiCalendar" label="Last prescribed" value={stats.last} />
+      </StatTileRow>
       <OthersHiddenLine category="medications" />
-      {doctors.length > 1 && (
-        <TextField fullWidth={false} select size="small" label="Prescribing doctor" value={doctor} onChange={(e) => setDoctor(e.target.value)} sx={{ maxWidth: 240 }}>
-          <MenuItem value="">All doctors</MenuItem>
-          {doctors.map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
-        </TextField>
-      )}
 
-      <Section title="Current treatment" hint="Prescriptions with a medicine still inside its written duration.">
-        {current.length === 0 ? (
-          <Muted>No prescription is currently within its prescribed duration.</Muted>
-        ) : (
-          <Stack spacing={1.25}>{current.map((x) => <RxCard key={x.rx.id} h={h} {...x} />)}</Stack>
+      <Section
+        dense
+        title="Prescriptions"
+        hint="Current first (a medicine still inside its written duration), then previous, newest first. Select a row for full details."
+        actions={
+          doctors.length > 1 ? (
+            <TextField fullWidth={false} select size="small" label="Prescribing doctor" value={doctor} onChange={(e) => { setDoctor(e.target.value); setOpenId(null); }} sx={{ minWidth: 190 }}>
+              <MenuItem value="">All doctors</MenuItem>
+              {doctors.map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
+            </TextField>
+          ) : undefined
+        }
+      >
+        <DataTable
+          columns={columns}
+          rows={ordered.slice(0, shown)}
+          rowKey={(x) => String(x.rx.id)}
+          maxHeight="calc(100dvh - 330px)"
+          onRowClick={(x) => setOpenId((cur) => (cur === String(x.rx.id) ? null : String(x.rx.id)))}
+          empty={<Muted>No prescription is available.</Muted>}
+        />
+        {shown < ordered.length && (
+          <Button onClick={() => setShown((n) => n + 12)} sx={{ display: "flex", mx: "auto", mt: 0.5 }}>Show older prescriptions ({ordered.length - shown} more)</Button>
         )}
+        {h.capped.prescriptions && shown >= ordered.length && <Typography variant="caption" color="text.secondary" sx={{ display: "block", textAlign: "center", mt: 0.5 }}>Showing the most recent prescriptions.</Typography>}
+        {opened && <Box sx={{ mt: 1 }}><RxCard h={h} rx={opened.rx} courses={opened.courses} /></Box>}
       </Section>
 
-      <Section title="Previous treatment" hint="Older prescriptions, newest first.">
-        {previous.length === 0 ? (
-          <Muted>No previous prescriptions available.</Muted>
-        ) : (
-          <PreviousList h={h} items={previous} capped={h.capped.prescriptions} />
-        )}
-      </Section>
-
-      <Section title="Medicines the patient reports" hint="Patient-added, not a prescription.">
+      <Section dense title="Medicines the patient reports" hint="Patient-added, not a prescription.">
         {patient.currentMedications.length ? (
           <Stack spacing={0.25}>
             {patient.currentMedications.map((m) => (
@@ -135,22 +227,9 @@ function Loaded({ h, patientId, patient }: { h: MedicalHistory; patientId: strin
         )}
       </Section>
 
-      <Section title="Treatment timeline">
+      <Section dense title="Treatment timeline">
         <TimelinePanel patientId={patientId} defaultGroup="prescriptions" groups={["prescriptions", "followups"]} />
       </Section>
-    </Stack>
-  );
-}
-
-function PreviousList({ h, items, capped }: { h: MedicalHistory; items: RxEntry[]; capped: boolean }) {
-  const [shown, setShown] = useState(8);
-  return (
-    <Stack spacing={1.25}>
-      {items.slice(0, shown).map((x) => <RxCard key={x.rx.id} h={h} rx={x.rx} courses={x.courses} />)}
-      {shown < items.length && (
-        <Button onClick={() => setShown((n) => n + 8)} sx={{ alignSelf: "center" }}>Show older prescriptions ({items.length - shown} more)</Button>
-      )}
-      {capped && shown >= items.length && <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>Showing the most recent prescriptions.</Typography>}
     </Stack>
   );
 }

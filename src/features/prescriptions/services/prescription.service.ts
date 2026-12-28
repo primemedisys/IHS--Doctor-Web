@@ -1,5 +1,6 @@
 import { api, requestData } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants/api";
+import type { AllergyAcknowledgement } from "@/types/allergy";
 import type { ApiResponse } from "@/types/common";
 import type {
   Prescription,
@@ -56,10 +57,14 @@ export const prescriptionService = {
     );
   },
 
-  /** Sign, number, freeze the letterhead and render. Safe to call twice. */
-  finalize(id: string, emailPatient = false): Promise<Prescription> {
+  /**
+   * Sign, number, freeze the letterhead and render. Safe to call twice. The
+   * server re-checks allergies and answers 409 until every warning that needs
+   * it is acknowledged.
+   */
+  finalize(id: string, emailPatient = false, allergyAcknowledgements: AllergyAcknowledgement[] = []): Promise<Prescription> {
     return requestData<Prescription>(
-      api.post<ApiResponse<Prescription>>(API_ENDPOINTS.doctor.prescriptionFinalize(id), { emailPatient }),
+      api.post<ApiResponse<Prescription>>(API_ENDPOINTS.doctor.prescriptionFinalize(id), { emailPatient, allergyAcknowledgements }),
     );
   },
 

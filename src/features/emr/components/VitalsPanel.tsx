@@ -13,6 +13,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import InputAdornment from "@mui/material/InputAdornment";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
+import { HistoryButton, HistoryDialog } from "./HistoryPopup";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -31,14 +32,12 @@ import { CARD_TONES } from "@/theme/palette";
 import { getErrorMessage } from "@/utils/error";
 import { useAddVitals, usePatientVitals } from "../hooks";
 import { OthersHiddenLine } from "./RecordAccess";
-import { dayLabel, instantLabel, VITAL_CARD_TONE, VITAL_TONE } from "../format";
+import { DmyDateField } from "./DmyDateField";
+import { dmyFromEpoch, dmyLabel, headerLabel, dmyTimeLabel, flagText, flagVital, PAST_VITALS_COLUMNS, rangeText, referenceRange, type VitalFlag } from "../vitalsDisplay";
 import type { NewVitals, VitalEntry, VitalField, VitalKey, VitalsMatrix } from "@/types/emr";
 
-/** The table columns, in the reference screenshot's order (BMI/WHR derived). */
-const LIST_KEYS: VitalKey[] = [
-  "weightKg", "waistCm", "temperatureF", "spo2Percent", "respiratoryRate", "pulseRateBpm", "heartRateBpm",
-  "hipCm", "heightCm", "headCircumferenceCm", "bpSystolic", "bpDiastolic", "bmi", "waistHipRatio",
-];
+/** The table columns in logical medical order (see vitalsDisplay.ts); BMI/WHR are derived. */
+const LIST_KEYS: VitalKey[] = PAST_VITALS_COLUMNS;
 
 /**
  * Charts: one per measurement; BP draws systolic + diastolic together.
@@ -74,6 +73,7 @@ export function VitalsPanel({
   addOpen,
   onAddOpenChange,
   readOnly = false,
+  historyInPopup = false,
 }: {
   patientId: string;
   bookingId: string | null;
@@ -82,51 +82,77 @@ export function VitalsPanel({
   onAddOpenChange?: (open: boolean) => void;
   /** Review pages (My Patients): no Add vitals button at all. */
   readOnly?: boolean;
+  /** Keep the page short: past readings open in a popup behind one button. */
+  historyInPopup?: boolean;
 }) {
   const [view, setView] = useState<"list" | "graph">("list");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [localOpen, setLocalOpen] = useState(false);
+  const [popup, setPopup] = useState(false);
   const open = addOpen ?? localOpen;
   const setOpen = onAddOpenChange ?? setLocalOpen;
   const vitals = usePatientVitals(patientId, { from: from || undefined, to: to || undefined });
 
+  const addButton = !readOnly && (
+    <Button variant="contained" size="small" startIcon={<Icon name="FiPlus" />} disabled={!canRecord || !bookingId} onClick={() => setOpen(true)}>
+      Add vitals
+    </Button>
+  );
+  const filters = (
+    <>
+      <ToggleButtonGroup size="small" exclusive value={view} onChange={(_e, v) => v && setView(v)} aria-label="Vitals view">
+        <ToggleButton value="list">
+          <Icon name="FiList" style={{ marginRight: 6 }} /> List view
+        </ToggleButton>
+        <ToggleButton value="graph">
+          <Icon name="FiTrendingUp" style={{ marginRight: 6 }} /> Graph view
+        </ToggleButton>
+      </ToggleButtonGroup>
+      <DmyDateField label="From" value={from} onChange={setFrom} />
+      <DmyDateField label="To" value={to} onChange={setTo} />
+      {(from || to) && (
+        <Button size="small" onClick={() => { setFrom(""); setTo(""); }}>
+          Clear dates
+        </Button>
+      )}
+    </>
+  );
+  const content = (
+    <>
+      {vitals.data && (view === "list" ? <VitalsTable matrix={vitals.data} /> : <VitalsGraphs matrix={vitals.data} />)}
+      {vitals.isLoading && <Typography variant="body2" color="text.secondary">Loading vitals…</Typography>}
+    </>
+  );
+
   return (
     <Stack spacing={1}>
       <OthersHiddenLine category="vitals" />
-      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-        <ToggleButtonGroup size="small" exclusive value={view} onChange={(_e, v) => v && setView(v)} aria-label="Vitals view">
-          <ToggleButton value="list">
-            <Icon name="FiList" style={{ marginRight: 6 }} /> List view
-          </ToggleButton>
-          <ToggleButton value="graph">
-            <Icon name="FiTrendingUp" style={{ marginRight: 6 }} /> Graph view
-          </ToggleButton>
-        </ToggleButtonGroup>
-        <TextField size="small" type="date" label="From" value={from} onChange={(e) => setFrom(e.target.value)} sx={{ width: 150 }} slotProps={{ inputLabel: { shrink: true } }} />
-        <TextField size="small" type="date" label="To" value={to} onChange={(e) => setTo(e.target.value)} sx={{ width: 150 }} slotProps={{ inputLabel: { shrink: true } }} />
-        {(from || to) && (
-          <Button size="small" onClick={() => { setFrom(""); setTo(""); }}>
-            Clear dates
-          </Button>
-        )}
-        <Box sx={{ flex: 1 }} />
-        {!readOnly && (
-        <Button
-          variant="contained"
-          size="small"
-          startIcon={<Icon name="FiPlus" />}
-          disabled={!canRecord || !bookingId}
-          onClick={() => setOpen(true)}
-        >
-          Add vitals
-        </Button>
-        )}
-      </Stack>
-
       {vitals.isError && <Alert severity="error">{getErrorMessage(vitals.error)}</Alert>}
-      {vitals.data && (view === "list" ? <VitalsTable matrix={vitals.data} /> : <VitalsGraphs matrix={vitals.data} />)}
-      {vitals.isLoading && <Typography variant="body2" color="text.secondary">Loading vitals…</Typography>}
+      {historyInPopup ? (
+        <>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+            <HistoryButton label="View past vitals" count={vitals.data?.entries.length} tone="teal" icon="FiActivity" onClick={() => setPopup(true)} />
+            <Box sx={{ flex: 1 }} />
+            {addButton}
+          </Stack>
+          <HistoryDialog open={popup} onClose={() => setPopup(false)} title="Past vitals" subtitle="All recorded readings · newest first · values outside the adult reference range are shown in red" tone="teal" icon="FiActivity" wide maxWidth="xl">
+            <Stack spacing={1.5}>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>{filters}</Stack>
+              {content}
+            </Stack>
+          </HistoryDialog>
+        </>
+      ) : (
+        <>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+            {filters}
+            <Box sx={{ flex: 1 }} />
+            {addButton}
+          </Stack>
+          {content}
+        </>
+      )}
 
       {open && bookingId && (
         <AddVitalsDialog patientId={patientId} bookingId={bookingId} onClose={() => setOpen(false)} />
@@ -148,52 +174,78 @@ function VitalsTable({ matrix }: { matrix: VitalsMatrix }) {
 
   return (
     <>
-      {/* Every measurement column stays. Headers wrap (label over unit) so the
-          columns are only as wide as their numbers; what still doesn't fit
-          scrolls INSIDE this box with the date pinned, never the page. */}
-      <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 440, maxWidth: "100%", overflowX: "auto" }}>
+      {/* Every measurement column stays, in medical order, on a plain neutral
+          header. Cells are compact and headers wrap (label over unit) so the whole
+          table fits the wide popup on a desktop; on narrower screens it scrolls
+          INSIDE this box with the date column pinned — never the page. */}
+      <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: "min(62vh, 560px)", maxWidth: "100%", overflowX: "auto" }}>
         <Table
           size="small"
           stickyHeader
           sx={{
-            "& td, & th": { px: 0.75, py: 0.4, fontSize: 12.5 },
+            width: "100%",
+            // Same 1px divider as the row borders, now on every column too.
+            "& td, & th": { px: 0.75, py: 0.5, fontSize: 12.5, textAlign: "center", verticalAlign: "middle", borderRight: 1, borderColor: "divider" },
+            "& td:last-of-type, & th:last-of-type": { borderRight: 0 },
             "& td": { whiteSpace: "nowrap" },
             // Wrap only BETWEEN words ("Heart rate" over "bpm"), never inside one.
-            "& th": { whiteSpace: "normal", wordBreak: "keep-all", overflowWrap: "normal", hyphens: "manual", lineHeight: 1.2, verticalAlign: "bottom", fontWeight: 700, minWidth: 52 },
+            "& th": { whiteSpace: "normal", wordBreak: "keep-all", overflowWrap: "normal", hyphens: "manual", lineHeight: 1.2, fontWeight: 700, color: "text.primary", bgcolor: "grey.50", borderBottom: 1, textTransform: "none" },
             "& td:first-of-type, & th:first-of-type": { position: "sticky", left: 0, zIndex: 1, bgcolor: "background.paper", borderRight: 1, borderColor: "divider" },
             "& th:first-of-type": { zIndex: 3 },
           }}
         >
           <TableHead>
             <TableRow>
-              <TableCell sx={{ minWidth: 120, bgcolor: CARD_TONES.gray.bg, color: CARD_TONES.gray.heading }}>Date &amp; time</TableCell>
-              {cols.map((f) => {
-                const card = CARD_TONES[VITAL_CARD_TONE[f.key] ?? "gray"];
-                return (
-                  <TableCell key={f.key} align="right" sx={{ bgcolor: card.bg, borderBottomColor: card.border, color: card.heading }}>
-                    {f.label}
-                    {f.unit && <Box component="span" sx={{ display: "block", color: card.fg, fontWeight: 400, fontSize: 11 }}>{f.unit}</Box>}
-                  </TableCell>
-                );
-              })}
-              <TableCell sx={{ bgcolor: CARD_TONES.gray.bg, color: CARD_TONES.gray.heading }}>By</TableCell>
+              <TableCell sx={{ minWidth: 92 }}>Date</TableCell>
+              {cols.map((f) => f.key === "bpDiastolic" ? null : (
+                <TableCell key={f.key}>
+                  {f.key === "bpSystolic" ? "Blood Pressure" : headerLabel(f)}
+                  {f.unit && <Box component="span" sx={{ display: "block", color: "text.secondary", fontWeight: 400, fontSize: 11 }}>({f.unit})</Box>}
+                </TableCell>
+              ))}
+              <TableCell>Recorded By</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.slice(0, shown).map((e, i) => {
               const older = rows[i + 1];
+              const by = e.recordedBy?.name ?? (e.source === "patient" ? "Patient" : e.source);
               return (
                 <TableRow key={e.id} hover>
-                  <TableCell>{e.recordedAt ? instantLabel(e.recordedAt) : dayLabel(e.recordedOn)}</TableCell>
+                  <TableCell>{e.recordedAt ? dmyFromEpoch(new Date(e.recordedAt).getTime()) : dmyLabel(e.recordedOn)}</TableCell>
                   {cols.map((f) => {
+                    if (f.key === "bpDiastolic") return null; // shown together with systolic
+                    if (f.key === "bpSystolic") {
+                      const sys = e.values.bpSystolic;
+                      const dia = e.values.bpDiastolic;
+                      const fs = flagVital(e, "bpSystolic", f);
+                      const fd = flagVital(e, "bpDiastolic", fieldBy.get("bpDiastolic"));
+                      const hint = [flagText(fs, referenceRange("bpSystolic"), "systolic"), flagText(fd, referenceRange("bpDiastolic"), "diastolic")].filter(Boolean).join("; ");
+                      return (
+                        <TableCell key="bp" title={hint || undefined} aria-label={hint ? `${sys ?? "—"}/${dia ?? "—"} mmHg — ${hint}` : undefined} sx={{ color: sys == null && dia == null ? "text.disabled" : "text.primary" }}>
+                          {sys == null && dia == null ? "—" : (
+                            <>
+                              <Box component="span" sx={fs ? { color: "error.main", fontWeight: 700 } : undefined}>{sys ?? "—"}</Box>
+                              {"/"}
+                              <Box component="span" sx={fd ? { color: "error.main", fontWeight: 700 } : undefined}>{dia ?? "—"}</Box>
+                            </>
+                          )}
+                        </TableCell>
+                      );
+                    }
                     const v = e.values[f.key];
-                    const st = e.statuses[f.key]?.status;
-                    const tone = st ? VITAL_TONE[st] : null;
+                    const flag = flagVital(e, f.key, f);
+                    const hint = flagText(flag, referenceRange(f.key, f), f.unit);
                     const prev = older?.values[f.key];
                     // A trend arrow only when BOTH this and the previous reading are numbers.
                     const trend = typeof v === "number" && typeof prev === "number" && v !== prev ? (v > prev ? "▲" : "▼") : "";
                     return (
-                      <TableCell key={f.key} align="right" sx={{ color: tone && st !== "normal" ? `${tone}.main` : undefined, fontWeight: tone && st !== "normal" ? 700 : 400 }}>
+                      <TableCell
+                        key={f.key}
+                        title={hint || undefined}
+                        aria-label={hint ? `${v} ${f.unit} — ${hint}` : undefined}
+                        sx={{ color: flag ? "error.main" : v == null ? "text.disabled" : "text.primary", fontWeight: flag ? 700 : 400 }}
+                      >
                         {v ?? "—"}
                         {trend && (
                           <Box component="span" sx={{ ml: 0.5, fontSize: 10, color: "text.secondary" }} aria-label={trend === "▲" ? "up from previous" : "down from previous"}>
@@ -203,7 +255,7 @@ function VitalsTable({ matrix }: { matrix: VitalsMatrix }) {
                       </TableCell>
                     );
                   })}
-                  <TableCell>{e.recordedBy?.name ?? (e.source === "patient" ? "Patient" : e.source)}</TableCell>
+                  <TableCell title={by} sx={{ maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>{by}</TableCell>
                 </TableRow>
               );
             })}
@@ -212,7 +264,7 @@ function VitalsTable({ matrix }: { matrix: VitalsMatrix }) {
       </TableContainer>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         <Typography variant="caption" color="text.secondary">
-          Showing {Math.min(shown, rows.length)} of {rows.length} readings · newest first · coloured values are outside the adult reference range
+          Showing {Math.min(shown, rows.length)} of {rows.length} readings · newest first · values outside the adult reference range are shown in red
         </Typography>
         {shown < rows.length && (
           <Button size="small" onClick={() => setShown((n) => n + PAGE)}>
@@ -228,7 +280,8 @@ function VitalsTable({ matrix }: { matrix: VitalsMatrix }) {
 const DAY_MS = 86_400_000;
 /** Plot height inside each compact card. */
 const CHART_HEIGHT = 150;
-type Point = { t: number } & Record<string, number | null>;
+/** One plotted reading: `t`, each series' value, and `flag_<key>` = "high" | "low" | null. */
+type Point = { t: number } & Record<string, number | string | null>;
 
 /** Y ticks short enough for a compact card yet still distinct: 98.45, 56.58, 0.935. */
 const yTick = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(Math.abs(v) < 10 ? 3 : 2))));
@@ -237,14 +290,50 @@ const istDate = (t: number, opts: Intl.DateTimeFormatOptions) =>
   new Date(t).toLocaleDateString("en-IN", { ...opts, timeZone: "Asia/Kolkata" });
 
 /**
- * Tick labels that stay readable in a narrow card: day + month while the
- * readings span under ~10 months, month + year beyond that. Fixed locale and
- * time zone, so server and client agree.
+ * Tick labels that stay readable in a narrow card: DD-MM while the readings
+ * span under ~10 months, MM-YYYY beyond that (the full DD-MM-YYYY is in the
+ * card caption and tooltip). Fixed time zone, so server and client agree.
  */
 const tickFormatterFor = (spanMs: number) =>
   spanMs > 300 * DAY_MS
-    ? (t: number) => istDate(t, { month: "short", year: "2-digit" })
-    : (t: number) => istDate(t, { day: "2-digit", month: "short" });
+    ? (t: number) => dmyFromEpoch(t).slice(3) // MM-YYYY
+    : (t: number) => dmyFromEpoch(t).slice(0, 5); // DD-MM
+
+/** A point marker with a tiny value box that is visible without hovering. */
+function ValueDot({
+  cx,
+  cy,
+  value,
+  ink,
+  background,
+  above,
+  large,
+}: {
+  cx?: number;
+  cy?: number;
+  value?: number | string | null;
+  ink: string;
+  background: string;
+  above: boolean;
+  large?: boolean;
+}) {
+  if (cx == null || cy == null || value == null) return <g />;
+  const text = yTick(Number(value));
+  const width = Math.max(18, text.length * 5.4 + 8);
+  const height = 13;
+  const roomAbove = cy - 16 - height / 2 >= 22;
+  const roomBelow = cy + 16 + height / 2 <= CHART_HEIGHT - 2;
+  const labelY = above && roomAbove ? cy - 16 : roomBelow ? cy + 16 : cy - 16;
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      <circle cx={cx} cy={cy} r={large ? 4.5 : 3.2} fill={ink} stroke={background} strokeWidth={1.2} />
+      <rect x={cx - width / 2} y={labelY - height / 2} width={width} height={height} rx={3} fill={background} stroke={ink} strokeWidth={0.8} />
+      <text x={cx} y={labelY} textAnchor="middle" dominantBaseline="central" fontSize={9.5} fontWeight={700} fill={ink}>
+        {text}
+      </text>
+    </g>
+  );
+}
 
 /**
  * Every chart as a compact card: four per row on desktop, two on tablets, one
@@ -253,7 +342,14 @@ const tickFormatterFor = (spanMs: number) =>
  */
 function VitalsGraphs({ matrix }: { matrix: VitalsMatrix }) {
   const theme = useTheme();
-  const colors = [theme.palette.primary.main, theme.palette.success.main];
+  // Blood pressure carries its own clinically meaningful colour pair:
+  // systolic = green, diastolic = blue. Every other chart keeps the standard colours.
+  const seriesColor = (key: VitalKey, i: number) =>
+    key === "bpSystolic"
+      ? theme.palette.success.main
+      : key === "bpDiastolic"
+        ? CARD_TONES.blue.fg
+        : [theme.palette.primary.main, theme.palette.success.main][i % 2];
   const fieldBy = useMemo(() => new Map(matrix.fields.map((f) => [f.key, f])), [matrix.fields]);
   // Oldest → newest for a time axis.
   const ordered = useMemo(() => [...matrix.entries].sort((a, b) => whenOf(a).localeCompare(whenOf(b))), [matrix.entries]);
@@ -277,47 +373,61 @@ function VitalsGraphs({ matrix }: { matrix: VitalsMatrix }) {
         const points: Point[] = shown.map((e) => ({
           t: new Date(whenOf(e)).getTime(),
           ...(Object.fromEntries(c.keys.map((k) => [k, typeof e.values[k] === "number" ? e.values[k] : null])) as Record<string, number | null>),
+          ...Object.fromEntries(c.keys.map((k) => [`flag_${k}`, flagVital(e, k, fieldBy.get(k))])),
         }));
         const first = points[0];
         const last = points.at(-1);
-        const normalField = fieldBy.get(c.keys[0]);
-        const normal = normalField?.normal;
-        const hasRange = Boolean(normal && normal.min != null && normal.max != null);
+        // One reference band per series (BP has two: systolic and diastolic).
+        const bands = c.keys.flatMap((k) => {
+          const r = referenceRange(k, fieldBy.get(k));
+          return r ? [{ key: k, label: fieldBy.get(k)?.label ?? k, ...r }] : [];
+        });
         const span = first && last ? last.t - first.t : 0;
         const single = points.length === 1;
-        const latest = last ? c.keys.map((k) => last[k] ?? "—").join("/") : null;
+        const latestParts = last ? c.keys.map((k) => ({ k, v: last[k] ?? "—", flag: (last[`flag_${k}`] ?? null) as VitalFlag })) : [];
         const range =
           !first || !last
             ? ""
             : single || istDate(first.t, { dateStyle: "medium" }) === istDate(last.t, { dateStyle: "medium" })
-              ? istDate(first.t, { day: "2-digit", month: "short", year: "numeric" })
-              : `${istDate(first.t, { day: "2-digit", month: "short", year: "2-digit" })} – ${istDate(last.t, { day: "2-digit", month: "short", year: "2-digit" })}`;
+              ? dmyFromEpoch(first.t)
+              : `${dmyFromEpoch(first.t)} – ${dmyFromEpoch(last.t)}`;
         const formatTick = tickFormatterFor(span);
         // One reading: a day either side so the dot sits mid-card with its own date as the only tick.
         const xDomain: [number | string, number | string] = single && first ? [first.t - DAY_MS, first.t + DAY_MS] : ["dataMin", "dataMax"];
         const xTicks = single && first ? [first.t] : undefined;
-        const card = CARD_TONES[VITAL_CARD_TONE[c.keys[0]] ?? "gray"];
         return (
           <Paper
             key={c.id}
             variant="outlined"
             component="section"
             aria-label={`${c.title} chart`}
-            sx={(t) => ({ p: 1.25, minWidth: 0, borderRadius: `${t.tokens.radius.xxl}px`, bgcolor: card.bg, borderColor: card.border, display: "flex", flexDirection: "column" })}
+            sx={(t) => ({ p: 1.25, minWidth: 0, borderRadius: `${t.tokens.radius.xxl}px`, bgcolor: t.palette.background.paper, borderColor: t.palette.divider, boxShadow: "none", display: "flex", flexDirection: "column" })}
           >
             <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "flex-start", minWidth: 0 }}>
               <Box sx={{ minWidth: 0 }}>
-                <Typography component="h3" sx={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.3, color: card.heading }} noWrap title={c.title}>
+                <Typography component="h3" sx={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.3, color: "text.primary" }} noWrap title={c.title}>
                   {c.title}
                 </Typography>
-                <Typography variant="caption" sx={{ display: "block", lineHeight: 1.3, color: card.fg }} noWrap>
+                <Typography variant="caption" sx={{ display: "block", lineHeight: 1.3, color: "text.secondary" }} noWrap>
                   {points.length ? `${points.length} reading${single ? "" : "s"} · ${range}` : c.unit}
                 </Typography>
               </Box>
-              {latest && (
-                <Box sx={{ textAlign: "right", flexShrink: 0 }}>
-                  <Typography component="span" sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, display: "block", color: card.heading }}>{latest}</Typography>
-                  <Typography component="span" variant="caption" sx={{ lineHeight: 1.2, color: card.fg }}>
+              {latestParts.length > 0 && (
+                <Box sx={{ textAlign: "left", flexShrink: 0 }}>
+                  <Typography component="span" sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, display: "block", color: "text.primary" }}>
+                    {latestParts.map((p, i) => (
+                      <Box
+                        key={p.k}
+                        component="span"
+                        title={flagText(p.flag, referenceRange(p.k, fieldBy.get(p.k)), c.unit) || undefined}
+                        sx={{ color: p.flag ? "error.main" : seriesColor(p.k, i) }}
+                      >
+                        {i > 0 ? <Box component="span" sx={{ color: "text.disabled" }}>/</Box> : null}
+                        {p.v}
+                      </Box>
+                    ))}
+                  </Typography>
+                  <Typography component="span" variant="caption" sx={{ lineHeight: 1.2, color: "text.secondary" }}>
                     {c.unit ? `${c.unit} · latest` : "latest"}
                   </Typography>
                 </Box>
@@ -326,13 +436,13 @@ function VitalsGraphs({ matrix }: { matrix: VitalsMatrix }) {
 
             {points.length === 0 ? (
               <Box sx={{ height: CHART_HEIGHT, display: "grid", placeItems: "center" }}>
-                <Typography variant="body2" sx={{ color: card.fg }}>No readings yet.</Typography>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>No readings yet.</Typography>
               </Box>
             ) : (
               <Box sx={{ height: CHART_HEIGHT, mt: 0.5 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={points} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} strokeOpacity={0.7} vertical={false} />
                     <XAxis
                       dataKey="t"
                       type="number"
@@ -347,21 +457,34 @@ function VitalsGraphs({ matrix }: { matrix: VitalsMatrix }) {
                       stroke={theme.palette.text.secondary}
                     />
                     <YAxis tick={{ fontSize: 10.5 }} width={44} tickFormatter={yTick} stroke={theme.palette.text.secondary} domain={["auto", "auto"]} allowDecimals />
-                    {hasRange && normal && (
-                      <ReferenceArea y1={normal.min ?? undefined} y2={normal.max ?? undefined} fill={theme.palette.success.main} fillOpacity={0.08} ifOverflow="extendDomain" />
-                    )}
+                    {bands.map((b) => (
+                      <ReferenceArea key={b.key} y1={b.min ?? undefined} y2={b.max ?? undefined} fill={theme.palette.success.main} fillOpacity={0.08} ifOverflow="extendDomain" />
+                    ))}
                     <Tooltip
                       labelFormatter={(t) =>
                         dateOnly.has(Number(t))
-                          ? istDate(Number(t), { day: "2-digit", month: "short", year: "numeric" })
-                          : instantLabel(new Date(Number(t)).toISOString())
+                          ? dmyFromEpoch(Number(t))
+                          : dmyTimeLabel(new Date(Number(t)).toISOString())
                       }
-                      formatter={(v, name) => [`${v}${c.unit ? ` ${c.unit}` : ""}`, fieldBy.get(name as VitalKey)?.label ?? String(name)]}
+                      formatter={(v, name, item) => {
+                        const key = name as VitalKey;
+                        const flag = (item?.payload?.[`flag_${String(name)}`] ?? null) as VitalFlag;
+                        const note = flag ? ` · ${flag === "high" ? "above" : "below"} range` : "";
+                        const label =
+                          key === "bpSystolic" ? "Systolic BP" : key === "bpDiastolic" ? "Diastolic BP" : (fieldBy.get(key)?.label ?? String(name));
+                        return [`${v}${c.unit ? ` ${c.unit}` : ""}${note}`, label];
+                      }}
                       contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 8, fontSize: 12 }}
                     />
                     {c.keys.length > 1 && (
                       <Legend
-                        formatter={(k) => fieldBy.get(k as VitalKey)?.label ?? k}
+                        formatter={(k) => {
+                          const key = k as VitalKey;
+                          if (key === "bpSystolic") return "Systolic BP (mmHg)";
+                          if (key === "bpDiastolic") return "Diastolic BP (mmHg)";
+                          const f = fieldBy.get(key);
+                          return `${f?.label ?? key}${f?.unit ? ` (${f.unit})` : ""}`;
+                        }}
                         iconSize={8}
                         wrapperStyle={{ fontSize: 10.5, lineHeight: "14px" }}
                         verticalAlign="top"
@@ -373,10 +496,28 @@ function VitalsGraphs({ matrix }: { matrix: VitalsMatrix }) {
                         key={k}
                         type="monotone"
                         dataKey={k}
-                        stroke={colors[i % colors.length]}
-                        strokeWidth={2}
-                        dot={{ r: single ? 4 : 2.5 }}
-                        activeDot={{ r: 4 }}
+                        stroke={seriesColor(k, i)}
+                        strokeWidth={2.25}
+                        dot={(dp: { cx?: number; cy?: number; index?: number; payload?: Point }) => {
+                          const { cx, cy, index, payload } = dp;
+                          if (payload?.[k] == null) return <g key={`${k}-${index}`} />;
+                          // Out-of-range points and their value boxes are red; the hover tooltip stays available.
+                          const bad = payload?.[`flag_${k}`];
+                          const ink = bad ? theme.palette.error.main : seriesColor(k, i);
+                          return (
+                            <ValueDot
+                              key={`${k}-${index}`}
+                              cx={cx}
+                              cy={cy}
+                              value={payload[k]}
+                              ink={ink}
+                              background={theme.palette.background.paper}
+                              above={i === 0}
+                              large={single}
+                            />
+                          );
+                        }}
+                        activeDot={{ r: 3.5, strokeWidth: 0 }}
                         connectNulls
                         isAnimationActive={false}
                       />
@@ -387,11 +528,11 @@ function VitalsGraphs({ matrix }: { matrix: VitalsMatrix }) {
             )}
 
             {/* Always one caption line, so every card in the grid is the same height. */}
-            <Typography variant="caption" sx={{ display: "block", mt: 0.25, lineHeight: 1.3, color: card.fg }} noWrap>
+            <Typography variant="caption" sx={{ display: "block", mt: 0.25, lineHeight: 1.3, color: "text.secondary" }} noWrap>
               {points.length === 0
                 ? " "
-                : hasRange && normal
-                  ? `Shaded: usual ${c.keys.length > 1 ? `${normalField?.label?.toLowerCase() ?? ""} ` : ""}range ${normal.display ?? `${normal.min}–${normal.max}`}`
+                : bands.length
+                  ? `Shaded: usual range ${bands.map((b) => `${bands.length > 1 ? `${b.label.replace(/^BP /, "").toLowerCase()} ` : ""}${rangeText(b)}`).join(" · ")} · red = outside`
                   : "No standard adult range"}
               {points.length > 0 && single ? " · one reading, no trend yet" : ""}
             </Typography>
@@ -404,9 +545,11 @@ function VitalsGraphs({ matrix }: { matrix: VitalsMatrix }) {
 
 // ── Add vitals ───────────────────────────────────────────────────────────────
 const INPUTS: { key: keyof NewVitals; label: string; unit: string; step?: string; min: number; max: number }[] = [
+  { key: "bpSystolic", label: "BP systolic", unit: "mmHg", min: 50, max: 300 },
   { key: "weightKg", label: "Weight", unit: "kg", step: "0.1", min: 0.5, max: 500 },
+  { key: "bpDiastolic", label: "BP diastolic", unit: "mmHg", min: 20, max: 200 },
   { key: "heightCm", label: "Height", unit: "cm", step: "0.1", min: 20, max: 280 },
-  { key: "waistCm", label: "Waist", unit: "cm", step: "0.1", min: 20, max: 300 },
+  // { key: "waistCm", label: "Waist", unit: "cm", step: "0.1", min: 20, max: 300 },
   { key: "hipCm", label: "Hip", unit: "cm", step: "0.1", min: 20, max: 300 },
   { key: "temperatureF", label: "Temperature", unit: "°F", step: "0.1", min: 90, max: 110 },
   { key: "spo2Percent", label: "SpO₂", unit: "%", min: 50, max: 100 },
@@ -414,8 +557,6 @@ const INPUTS: { key: keyof NewVitals; label: string; unit: string; step?: string
   { key: "pulseRateBpm", label: "Pulse rate", unit: "bpm", min: 20, max: 300 },
   { key: "heartRateBpm", label: "Heart rate", unit: "bpm", min: 20, max: 300 },
   { key: "headCircumferenceCm", label: "Head circumference", unit: "cm", step: "0.1", min: 20, max: 80 },
-  { key: "bpSystolic", label: "BP systolic", unit: "mmHg", min: 50, max: 300 },
-  { key: "bpDiastolic", label: "BP diastolic", unit: "mmHg", min: 20, max: 200 },
 ];
 
 const INTEGER_KEYS = new Set(["spo2Percent", "respiratoryRate", "pulseRateBpm", "heartRateBpm", "bpSystolic", "bpDiastolic"]);

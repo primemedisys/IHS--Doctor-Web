@@ -29,6 +29,15 @@ import { toast } from "sonner";
 import { ErrorState, Loading } from "@/components/feedback";
 import { ROUTES } from "@/constants/routes";
 import { queryKeys } from "@/constants/queryKeys";
+import {
+  AllergyAlertPanel,
+  allDecided,
+  CheckNotes,
+  toAcknowledgements,
+  useAllergyCheck,
+  WarningCard,
+  type Decisions,
+} from "@/features/allergies";
 import { getErrorMessage } from "@/utils/error";
 import type { Prescription, PrescriptionItem, WorkbenchSnapshot } from "@/types/prescription";
 import { useDeletePrescription, useFinalizePrescription, usePrescription } from "../hooks";
@@ -108,6 +117,13 @@ function DraftReview({ rx }: { rx: Prescription }) {
     void refresh();
   }, [refresh]);
 
+  // Allergy warnings for the lines about to be signed; the server checks again.
+  const check = useAllergyCheck(rx.id, rx.items, synced);
+  const warnings = check.data?.warnings ?? [];
+  const [decisions, setDecisions] = useState<Decisions>({});
+  // Signing waits for a check that covers exactly these lines.
+  const allergyReady = Boolean(check.data) && !check.pending && !check.isError && allDecided(warnings, decisions);
+
   const draft = draftFrom(rx);
   const template = rx.template;
   const columns = template?.bodyJson.medicineColumns ?? ["medicineName", "dosage", "frequency"];
@@ -138,7 +154,7 @@ function DraftReview({ rx }: { rx: Prescription }) {
     (rx.items.some((i) => i.medicineName.trim()) || rx.adviceSelected.length > 0 || Boolean(rx.noMedication));
 
   const onFinalize = () => {
-    finalize.mutate(emailPatient, {
+    finalize.mutate({ emailPatient, allergyAcknowledgements: toAcknowledgements(warnings, decisions) }, {
       onSuccess: (saved) => {
         setConfirmOpen(false);
         // A null pdfUrl means the render failed AFTER the record was signed.
@@ -154,7 +170,12 @@ function DraftReview({ rx }: { rx: Prescription }) {
         // Land back on the appointment's detail modal (mark-complete flow).
         router.push(rx.booking?.id ? `${ROUTES.dashboard.appointments}?appointment=${rx.booking.id}` : ROUTES.dashboard.appointments);
       },
-      onError: (e) => toast.error(getErrorMessage(e)),
+      onError: (e) => {
+        toast.error(getErrorMessage(e));
+        // The allergy record may have changed since the dialog opened: re-read
+        // the warnings so the doctor decides on what is current.
+        void check.refetch();
+      },
     });
   };
 
@@ -226,6 +247,22 @@ function DraftReview({ rx }: { rx: Prescription }) {
         Generated from the saved Patient Portal consultation. To change anything, edit it in the Workbench and press
         <b> Save &amp; Generate Prescription</b> again.
       </Alert>
+
+      <AllergyAlertPanel patientId={patientId} />
+
+      {warnings.length > 0 && (
+        <Stack spacing={1}>
+          {warnings.map((w) => (
+            <WarningCard key={w.key} warning={w} />
+          ))}
+        </Stack>
+      )}
+      {check.isError && (
+        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void check.refetch()}>Retry</Button>}>
+          <b>Medication allergy check unavailable.</b> Retry before signing.
+        </Alert>
+      )}
+      {check.data && rx.items.length > 0 && <CheckNotes check={check.data} />}
 
       {syncError && (
         <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void refresh()} disabled={refreshing}>Retry</Button>}>
@@ -347,9 +384,34 @@ function DraftReview({ rx }: { rx: Prescription }) {
         </Box>
       </Tooltip>
 
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} maxWidth={warnings.length ? "sm" : "xs"} fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>Sign this prescription?</DialogTitle>
         <DialogContent>
+          {warnings.length > 0 && (
+            <Stack spacing={1} sx={{ mb: 1.5 }}>
+              {warnings.map((w) => (
+                <WarningCard
+                  key={w.key}
+                  warning={w}
+                  decision={decisions[w.key]}
+                  onDecide={(d) => setDecisions((all) => ({ ...all, [w.key]: d }))}
+                />
+              ))}
+            </Stack>
+          )}
+          {check.data && rx.items.length > 0 && (
+            <Box sx={{ mb: 1.5 }}>
+              <CheckNotes check={check.data} />
+            </Box>
+          )}
+          {check.pending && (
+            <Typography variant="body2" role="status" sx={{ mb: 1 }}>Checking allergies…</Typography>
+          )}
+          {check.isError && (
+            <Alert severity="error" sx={{ mb: 1 }} action={<Button color="inherit" size="small" onClick={() => void check.refetch()}>Retry</Button>}>
+              The allergy check failed. Retry before signing.
+            </Alert>
+          )}
           <DialogContentText>
             It will be signed, numbered and locked. You can’t edit it afterwards — only amend it. The letterhead is frozen
             exactly as it looks today, and the Workbench record is captured once more at signing.
@@ -365,7 +427,7 @@ function DraftReview({ rx }: { rx: Prescription }) {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
-          <Button variant="contained" disabled={finalize.isPending} onClick={onFinalize} startIcon={<FiCheck />}>
+          <Button variant="contained" disabled={finalize.isPending || !allergyReady} onClick={onFinalize} startIcon={<FiCheck />}>
             {finalize.isPending ? "Signing…" : "Sign & lock"}
           </Button>
         </DialogActions>

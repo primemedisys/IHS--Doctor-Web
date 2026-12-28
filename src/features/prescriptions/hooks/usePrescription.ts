@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { queryKeys } from "@/constants/queryKeys";
 import { prescriptionService } from "../services/prescription.service";
+import type { AllergyAcknowledgement } from "@/types/allergy";
 import type { PrescriptionFilters, PrescriptionUpdate } from "@/types/prescription";
 
 export function usePrescriptions(filters: PrescriptionFilters = {}) {
@@ -86,7 +87,8 @@ export function useFinalizePrescription(id: string) {
   const invalidate = useRxInvalidator();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (emailPatient: boolean) => prescriptionService.finalize(id, emailPatient),
+    mutationFn: (v: { emailPatient: boolean; allergyAcknowledgements: AllergyAcknowledgement[] }) =>
+      prescriptionService.finalize(id, v.emailPatient, v.allergyAcknowledgements),
     onSuccess: (rx) => {
       qc.setQueryData(queryKeys.prescriptions.detail(id), rx);
       invalidate(id, rx.booking?.id);

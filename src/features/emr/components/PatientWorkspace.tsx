@@ -240,7 +240,7 @@ export function PatientWorkspace({ patientId, bookingId }: { patientId: string; 
   // Every section is rendered, in order; the nav scrolls between them.
   const panel = (key: SectionKey) => {
     switch (key) {
-      case "vitals": return <VitalsPanel patientId={patientId} bookingId={encId} canRecord={canRecord} addOpen={addVitals} onAddOpenChange={setAddVitals} />;
+      case "vitals": return <VitalsPanel patientId={patientId} bookingId={encId} canRecord={canRecord} addOpen={addVitals} onAddOpenChange={setAddVitals} historyInPopup />;
       case "complaint": return <ComplaintsPanel {...props} />;
       case "examination": return <ExaminationsPanel {...props} />;
       case "history": return <HistoryPanel {...props} patient={data.patient} />;
@@ -264,26 +264,35 @@ export function PatientWorkspace({ patientId, bookingId }: { patientId: string; 
         <Typography variant="caption" color="text.secondary">/ {data.patient.name}</Typography>
       </Stack>
 
+      {/* ── Profile first; the allergy alert sits right under it (severe ones also pop up). */}
       <PatientHeader ws={data} />
 
       {/* ── Clinical shortcuts: records, reports, diagnoses, treatment ───── */}
       <ClinicalShortcuts patientId={patientId} currentBookingId={encId} patient={data.patient} />
 
-      {/* ── Smart consultation bar ───────────────────────────────────────── */}
+      {/* ── Smart consultation: the visit bar and the previous consultations share ONE box ── */}
       <Paper
         variant="outlined"
         sx={(t) => ({
+          borderRadius: `${t.tokens.radius.xl}px`,
+          overflow: "hidden",
+          minWidth: 0,
+          bgcolor: "background.paper",
+          borderColor: alpha(t.palette.primary.main, 0.25),
+          boxShadow: `0 1px 3px ${alpha(t.palette.primary.main, 0.1)}`,
+        })}
+      >
+      <Box
+        sx={{
           px: { xs: 1.5, md: 2 },
-          py: { xs: 1.5, md: 1.75 },
-          minHeight: 68,
+          py: { xs: 1, md: 1.25 },
+          minHeight: 56,
           display: "flex",
           alignItems: "center",
           columnGap: 1.25,
           rowGap: 1,
           flexWrap: "wrap",
-          borderRadius: `${t.tokens.radius.xl}px`,
-          bgcolor: "background.paper",
-        })}
+        }}
       >
         {/* Left: the visit. Right: the actions, kept together — when the bar
             runs out of width they move to their own row as one group. */}
@@ -314,11 +323,6 @@ export function PatientWorkspace({ patientId, bookingId }: { patientId: string; 
         </Stack>
         {enc && (
           <Stack direction="row" useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", gap: 1, ml: "auto", justifyContent: "flex-end" }}>
-            {canRecord && (
-              <Button size="small" variant="outlined" startIcon={<Icon name="FiPlus" />} onClick={() => { jumpTo(sectionId("vitals")); setAddVitals(true); }}>
-                Add vitals
-              </Button>
-            )}
             <Button size="small" variant="outlined" component={Link} href={ROUTES.dashboard.writePrescription(enc.bookingId)} startIcon={<Icon name="FiFileText" />}>
               Prescription
             </Button>
@@ -334,17 +338,18 @@ export function PatientWorkspace({ patientId, bookingId }: { patientId: string; 
             )}
           </Stack>
         )}
+      </Box>
+      {enc && !canRecord && (
+        <Alert severity="info" sx={{ m: 1.5, mb: 0 }}>This visit is awaiting payment — the record unlocks once it is confirmed.</Alert>
+      )}
+      <Box id={PREVIOUS_ID} tabIndex={-1} sx={{ scrollMarginTop: 80, minWidth: 0, outline: "none" }}>
+        <PreviousConsultations patientId={patientId} currentBookingId={encId} patient={data.patient} embedded />
+      </Box>
       </Paper>
 
-      {enc && !canRecord && (
-        <Alert severity="info">This visit is awaiting payment — the record unlocks once it is confirmed.</Alert>
-      )}
 
-      {/* ── Previous consultations: read before starting today's. Includes the
-          access strip for other doctors' prescriptions / reports. ───────── */}
-      <Box id={PREVIOUS_ID} tabIndex={-1} sx={{ scrollMarginTop: 80, minWidth: 0, outline: "none" }}>
-        <PreviousConsultations patientId={patientId} currentBookingId={encId} patient={data.patient} />
-      </Box>
+
+
 
       {/* ── Today's consultation ─────────────────────────────────────────── */}
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", pt: 0.5 }}>

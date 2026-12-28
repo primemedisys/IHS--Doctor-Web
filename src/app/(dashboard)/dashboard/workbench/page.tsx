@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { WorkbenchView } from "@/features/emr";
+import { PatientPortal } from "@/features/emr";
 
-export const metadata: Metadata = { title: "Workbench" };
+export const metadata: Metadata = { title: "Patient Portal" };
 
-/** The doctor's working day: consultations, appointments and patients (EMR workbench). */
+/** Patient Portal: My Patients / Other Patients, with search and filters. */
 export default function WorkbenchPage() {
-  return <WorkbenchView />;
+  return <PatientPortal />;
 }

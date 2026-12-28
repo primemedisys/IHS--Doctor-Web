@@ -11,9 +11,11 @@ import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FiBell } from "react-icons/fi";
 import { API_ENDPOINTS } from "@/constants/api";
+import { ROUTES } from "@/constants/routes";
 import { api } from "@/services/api";
 
 interface DoctorNotification {
@@ -22,6 +24,8 @@ interface DoctorNotification {
   message: string;
   isRead: boolean;
   createdAt: string;
+  referenceId?: number | string | null;
+  referenceType?: string | null;
 }
 
 /** Shared prefix: marking read invalidates both the badge and the list. */
@@ -55,6 +59,7 @@ function when(iso: string): string {
  */
 export function NotificationBell() {
   const qc = useQueryClient();
+  const router = useRouter();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   const unread = useQuery({
@@ -134,7 +139,14 @@ export function NotificationBell() {
                 key={n.id}
                 component="button"
                 type="button"
-                onClick={() => !n.isRead && markOne.mutate(n.id)}
+                onClick={() => {
+                  if (!n.isRead) markOne.mutate(n.id);
+                  // An allergy notification opens that patient's workbench.
+                  if (n.referenceType === "patient_allergy" && n.referenceId != null) {
+                    setAnchor(null);
+                    router.push(ROUTES.dashboard.emrPatient(String(n.referenceId)));
+                  }
+                }}
                 sx={{
                   display: "block",
                   width: "100%",
@@ -146,7 +158,7 @@ export function NotificationBell() {
                   py: 1,
                   font: "inherit",
                   color: "inherit",
-                  cursor: n.isRead ? "default" : "pointer",
+                  cursor: n.isRead && n.referenceType !== "patient_allergy" ? "default" : "pointer",
                   bgcolor: n.isRead ? "transparent" : "action.hover",
                   "&:hover": { bgcolor: "action.selected" },
                 }}

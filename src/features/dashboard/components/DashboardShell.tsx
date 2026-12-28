@@ -148,11 +148,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         "& .MuiDivider-root": { borderColor: "divider" },
       }}
     >
-      <Toolbar sx={{ px: open ? 2.5 : 0, justifyContent: open ? "flex-start" : "center" }}>
+      <Toolbar variant="dense" sx={{ px: open ? 2.5 : 0, justifyContent: open ? "flex-start" : "center", minHeight: "clamp(44px, 7vh, 56px)" }}>
         <Logo compact={!open} />
       </Toolbar>
       <Divider />
-      <List sx={{ px: 1.5, py: 1.5, flexGrow: 1 }} onClick={() => setMobileOpen(false)}>
+      <List sx={{ px: 1.25, py: 1, flexGrow: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "clamp(2px, 0.5vh, 6px)", overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin" }} onClick={() => setMobileOpen(false)}>
         {nav.map((item) => {
           const isActive = active(item.href);
           return (
@@ -168,9 +168,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               title={open ? undefined : item.label}
               sx={{
                 borderRadius: (t) => `${t.tokens.radius.md}px`,
-                mb: 0.5,
-                minHeight: 44,
-                px: open ? 2 : 0,
+                mb: 0,
+                py: 0,
+                // Rows share the full sidebar height evenly (never cramped, never
+                // huge); on a very short window they stop at the minimum and scroll.
+                flex: "1 1 0",
+                minHeight: 36,
+                maxHeight: 60,
+                px: open ? 1.75 : 0,
                 justifyContent: "center",
                 color: isActive ? "primary.main" : "text.secondary",
                 "&:hover": { bgcolor: "action.hover", color: "text.primary" },
@@ -178,8 +183,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 "&.Mui-selected:hover": { bgcolor: (t) => alpha(t.palette.primary.main, 0.12) },
               }}
             >
-              <ListItemIcon sx={{ minWidth: 0, mr: open ? 2 : 0, justifyContent: "center", color: "inherit" }}>
-                <NavIcon name={item.icon} size={19} />
+              <ListItemIcon sx={{ minWidth: 0, mr: open ? 1.75 : 0, justifyContent: "center", color: "inherit" }}>
+                <NavIcon name={item.icon} size={20} />
               </ListItemIcon>
               {/* Stays mounted so the label is revealed by the width animation;
                   a zero flex-basis when collapsed keeps the icon centred. */}
@@ -203,8 +208,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         })}
       </List>
       <Divider />
-      <Stack direction="row" sx={{ p: open ? 2 : 1.5, gap: open ? 1.5 : 0, alignItems: "center", justifyContent: open ? "flex-start" : "center" }}>
-        <Avatar src={user.avatarUrl ?? undefined} sx={{ bgcolor: "primary.main", color: "primary.contrastText", width: 38, height: 38, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>
+      <Stack direction="row" sx={{ p: open ? 1.25 : 1, gap: open ? 1.25 : 0, flexShrink: 0, alignItems: "center", justifyContent: open ? "flex-start" : "center" }}>
+        <Avatar src={user.avatarUrl ?? undefined} sx={{ bgcolor: "primary.main", color: "primary.contrastText", width: 34, height: 34, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
           {getInitials(user.name)}
         </Avatar>
         <Box
@@ -364,10 +369,20 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </Drawer>
       </Box>
 
-      <Box component="main" sx={{ flexGrow: 1, minWidth: 0, width: { md: `calc(100% - ${railWidth}px)` } }}>
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          width: { md: `calc(100% - ${railWidth}px)` },
+          // Page and section headings: one mid blue across the doctor panel.
+          // Headings inside coloured status cards (h3) and the allergy alert keep their own colours.
+          "& :is(h1, h2, h4, h5, h6):not(.keep-heading-color)": { color: "#4353FF !important" },
+        }}
+      >
         <Toolbar aria-hidden />
         {/* Same compact gutter as the patient dashboard. */}
-        <Box sx={{ p: { xs: 1.5, sm: 2, md: 2.5 } }}>{children}</Box>
+        <Box sx={{ p: { xs: 1, sm: 1.25, md: 1.5 } }}>{children}</Box>
       </Box>
     </Box>
   );

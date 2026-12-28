@@ -62,6 +62,9 @@ export const emrService = {
   updateEntry: (id: string, body: EntryPatch) =>
     requestData<ClinicalEntry>(api.patch<ApiResponse<ClinicalEntry>>(E.entry(id), body)),
 
+  setDiagnosisStatus: (id: string, status: "active" | "resolved") =>
+    requestData<ClinicalEntry>(api.patch<ApiResponse<ClinicalEntry>>(E.diagnosisStatus(id), { status })),
+
   retireEntry: (id: string, reason: string) =>
     requestData<ClinicalEntry>(api.post<ApiResponse<ClinicalEntry>>(E.retireEntry(id), { reason })),
 
