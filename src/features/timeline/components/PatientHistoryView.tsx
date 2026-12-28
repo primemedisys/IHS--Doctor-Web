@@ -8,6 +8,8 @@ import { useState } from "react";
 import { FiArrowLeft } from "react-icons/fi";
 import { EmptyState, ErrorState, Loading } from "@/components/feedback";
 import { ROUTES } from "@/constants/routes";
+import { AllergyAlertPanel } from "@/features/allergies";
+import { useAppointment } from "@/features/appointments/hooks/useAppointments";
 import { RxPdfPreviewDialog } from "@/features/prescriptions/components/RxPdfPreviewDialog";
 import { usePrescriptionPdf } from "@/features/prescriptions/hooks/usePrescription";
 import type { TimelineFilters } from "@/types/timeline";
@@ -40,6 +42,10 @@ export function PatientHistoryView({ source }: { source: Source }) {
   const byBooking = useTimelineByBooking(source.by === "booking" ? source.bookingId : "", filters);
   const byPatient = useTimelineByPatient(source.by === "patient" ? source.patientId : "", filters);
   const q = source.by === "booking" ? byBooking : byPatient;
+  // The allergy alert needs the patient: given directly, or the appointment's.
+  const appointment = useAppointment(source.by === "booking" ? source.bookingId : "");
+  const patientId =
+    source.by === "patient" ? source.patientId : (appointment.data?.booking.patient.id ?? null);
 
   const backHref =
     source.by === "booking"
@@ -68,6 +74,8 @@ export function PatientHistoryView({ source }: { source: Source }) {
           Previous consultations across all doctors. The consultation in progress isn&apos;t listed.
         </Typography>
       </div>
+
+      <AllergyAlertPanel patientId={patientId} />
 
       {q.isLoading ? (
         <Loading label="Loading treatment history…" />

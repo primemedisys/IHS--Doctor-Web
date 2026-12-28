@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Four clinical shortcut cards under the patient header: Clinical Records,
- * Medical Reports, Diagnosis Records and Treatment Summary.
+ * Clinical shortcut cards under the patient header: Medical Records,
+ * Diagnosis Records, Treatment Summary, then Allergies and Chronic Conditions.
  *
  * A lens over data the Workbench already loads, never a second store:
  *   - the structured history (GET /doctor/emr/patients/:id/history), the same
@@ -18,8 +18,8 @@
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
+import { alpha } from "@mui/material/styles";
 import ButtonBase from "@mui/material/ButtonBase";
-import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -27,14 +27,14 @@ import Typography from "@mui/material/Typography";
 import { Icon } from "@/components/common/Icon";
 import { AccentTile, type AccentKey } from "@/components/common/AccentTile";
 import { CARD_TONES, type CardTone } from "@/theme/palette";
-import { documentGroupOf, documentKindLabel } from "@/features/records/documentKinds";
-import { useMedicalHistory, usePatientDocuments } from "../hooks";
+import { AllergyAlertPanel } from "@/features/allergies";
+import { useMedicalHistory } from "../hooks";
 import { dayLabel, istToday } from "../format";
 import { ROUTES } from "@/constants/routes";
 import { currentMedicines } from "../records/derive";
 import { pastConsultations } from "./PreviousVisits";
 import { useRecordAccess } from "./RecordAccess";
-import type { EmrIdentity, HistoryConsultation, HistoryRx, MedicalHistory, PatientDocument } from "@/types/emr";
+import type { EmrIdentity, HistoryConsultation, HistoryRx, MedicalHistory } from "@/types/emr";
 
 // ── Counting (pure; every figure comes from the rows the server sent) ───────
 
@@ -47,9 +47,6 @@ export function previousPrescriptions(h: MedicalHistory, currentBookingId: strin
 }
 
 const rxDate = (rx: HistoryRx) => rx.visitDate ?? rx.finalizedAt?.slice(0, 10) ?? rx.createdAt?.slice(0, 10) ?? null;
-
-/** The reports & documents a doctor reads here: everything except filed prescriptions. */
-const reportDocs = (docs: PatientDocument[]) => docs.filter((d) => documentGroupOf(d) !== "prescriptions");
 
 /** Entries recorded in a past consultation: complaints, examinations, diagnoses, tests, notes, vitals readings. */
 const recordCount = (c: HistoryConsultation) =>
@@ -114,6 +111,10 @@ function ShortcutCard({
         display: "flex",
         bgcolor: card.bg,
         borderColor: card.border,
+        boxShadow: `0 1px 2px ${alpha(card.fg, 0.08)}`,
+        transition: t.transitions.create(["box-shadow", "transform", "border-color"], { duration: 150 }),
+        "&:hover": { transform: "translateY(-2px)", borderColor: card.fg, boxShadow: `0 6px 16px ${alpha(card.fg, 0.22)}` },
+        "@media (prefers-reduced-motion: reduce)": { transition: "none", "&:hover": { transform: "none" } },
       })}
     >
       <ButtonBase
@@ -125,10 +126,10 @@ function ShortcutCard({
           flexDirection: "column",
           alignItems: "stretch",
           textAlign: "left",
-          px: 2,
-          pt: 1.75,
-          pb: 1.5,
-          minHeight: 184,
+          px: 1.5,
+          pt: 1.25,
+          pb: 1,
+          minHeight: 132,
           transition: t.transitions.create(["background-color", "box-shadow"], { duration: 150 }),
           "&:hover": { bgcolor: "rgba(255,255,255,0.35)" },
           "&:hover .shortcut-arrow": { transform: "translateX(2px)" },
@@ -136,18 +137,15 @@ function ShortcutCard({
         })}
       >
         <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", minWidth: 0 }}>
-          <AccentTile icon={icon} accent={accent} size={34} iconSize={17} sx={{ bgcolor: "rgba(255,255,255,0.7)", color: card.fg }} />
+          <AccentTile icon={icon} accent={accent} size={30} iconSize={15} sx={{ bgcolor: "rgba(255,255,255,0.7)", color: card.fg }} />
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="subtitle2" component="h3" sx={{ fontWeight: 700, fontSize: 15, color: card.heading, lineHeight: 1.3 }}>
+            <Typography variant="subtitle2" component="h3" sx={{ fontWeight: 700, fontSize: 14, color: card.heading, lineHeight: 1.3 }} title={description}>
               {title}
-            </Typography>
-            <Typography variant="caption" sx={{ display: "block", lineHeight: 1.35, color: card.fg }} noWrap>
-              {description}
             </Typography>
           </Box>
         </Stack>
 
-        <Box sx={{ flex: 1, mt: 1.25 }}>
+        <Box sx={{ flex: 1, mt: 1 }}>
           {loading ? (
             <Typography variant="body2" sx={{ color: card.fg }}>Loading…</Typography>
           ) : error ? (
@@ -161,10 +159,10 @@ function ShortcutCard({
                 m: 0,
                 display: "grid",
                 gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                columnGap: 1.5,
-                rowGap: 1,
-                "& dt": { fontSize: 11.5, fontWeight: 600, color: card.fg, lineHeight: 1.35 },
-                "& dd": { m: 0, mt: 0.25, fontSize: 16, fontWeight: 700, lineHeight: 1.3, color: card.heading, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" },
+                columnGap: 1.25,
+                rowGap: 0.6,
+                "& dt": { fontSize: 11, fontWeight: 600, color: card.fg, lineHeight: 1.35 },
+                "& dd": { m: 0, mt: 0.25, fontSize: 14.5, fontWeight: 700, lineHeight: 1.25, color: card.heading, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" },
               }}
             >
               {stats.map((s) => (
@@ -178,9 +176,9 @@ function ShortcutCard({
           {!loading && !error && footer ? <Box sx={{ mt: 1 }}>{footer}</Box> : null}
         </Box>
 
-        <Divider sx={{ mt: 1.25, mb: 1, borderColor: card.border }} />
+        <Divider sx={{ mt: 1, mb: 0.75, borderColor: card.border }} />
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", color: card.fg }}>
-          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: 12.5 }}>{action}</Typography>
+          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: 12 }}>{action}</Typography>
           <Box className="shortcut-arrow" sx={{ display: "flex", transition: "transform 150ms" }}>
             <Icon name="FiArrowRight" size={14} />
           </Box>
@@ -212,9 +210,8 @@ export function ClinicalShortcuts({
 }) {
   const router = useRouter();
   const history = useMedicalHistory(patientId);
-  const docsQ = usePatientDocuments(patientId);
   const access = useRecordAccess();
-  const go = (page: "clinical-dashboard" | "clinical-records" | "medical-reports" | "diagnosis-records" | "treatment-summary") => () =>
+  const go = (page: "clinical-dashboard" | "clinical-records" | "medical-reports" | "diagnosis-records" | "chronic-conditions" | "treatment-summary") => () =>
     router.push(ROUTES.dashboard.emrRecords(patientId, page, currentBookingId));
 
   const h = history.data;
@@ -228,11 +225,6 @@ export function ClinicalShortcuts({
   const rxCapped = h?.capped.prescriptions ? "+" : "";
   const doctorCount = new Set(past.map((c) => c.visit.doctor?.id).filter(Boolean)).size;
 
-  // 2. Reports — only documents this doctor may open (the server leaves out the rest).
-  const reports = reportDocs(docsQ.data ?? []);
-  const kinds = [...new Set(reports.map((d) => documentKindLabel(d)))];
-  const reportsLocked = Boolean(access?.access && !access.granted("investigations"));
-
   // 3. Diagnoses — structured entries plus diagnoses written on older prescriptions.
   const dxRows = h ? [...h.diagnoses.map((d) => ({ visit: d.bookingId, date: d.visitDate ?? d.recordedOn ?? d.createdAt })), ...h.prescriptionDiagnoses.map((d) => ({ visit: d.bookingId, date: d.visitDate ?? d.date }))] : [];
   const dxCurrent = dxRows.filter((r) => currentBookingId != null && r.visit === currentBookingId).length;
@@ -243,12 +235,17 @@ export function ClinicalShortcuts({
   const currentMeds = h ? new Set(currentMedicines(h, istToday()).map((m) => m.item.medicineName.trim().toLowerCase())).size : 0;
   const medsLocked = Boolean(access?.access && !access.granted("medications"));
 
+  // 5. Chronic conditions — recorded separately from diagnoses; retired entries are not active.
+  const chronic = h ? h.longTermConditions.filter((c) => c.status !== "entered_in_error") : [];
+  const chronicDoctors = new Set(chronic.map((c) => c.author?.id ?? c.author?.name).filter(Boolean)).size;
+  const chronicCategories = new Set(chronic.map((c) => c.category).filter(Boolean)).size;
+
   return (
     <Box component="section" aria-label="Clinical summary">
       <Box
         sx={{
           display: "grid",
-          gap: 1.5,
+          gap: 1.25,
           gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
         }}
       >
@@ -269,34 +266,6 @@ export function ClinicalShortcuts({
           footer={past[0]?.visit.doctor?.name ? <Typography variant="caption" color="text.secondary">Last doctor: {past[0].visit.doctor.name}</Typography> : undefined}
           action="View clinical records"
           onOpen={go("clinical-dashboard")}
-        />
-        <ShortcutCard
-          title="Medical Reports"
-          icon="FiFileText"
-          accent="teal"
-          description="Lab reports, imaging and medical documents"
-          loading={docsQ.isLoading}
-          error={docsQ.isError}
-          // Without the investigations grant the server returns only reports this
-          // doctor filed, so "none uploaded" would not be true.
-          empty={reports.length ? null : reportsLocked ? "No reports you can open yet." : "No medical reports uploaded."}
-          stats={[
-            { label: "Reports & documents", value: String(reports.length) },
-            { label: "Latest report", value: dayLabel(latest(reports.map((d) => d.recordDate))) },
-          ]}
-          footer={
-            <Stack spacing={0.75}>
-              {kinds.length > 0 && (
-                <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
-                  {kinds.slice(0, 3).map((k) => <Chip key={k} size="small" variant="outlined" label={k} sx={{ height: 22 }} />)}
-                  {kinds.length > 3 && <Chip size="small" variant="outlined" label={`+${kinds.length - 3}`} sx={{ height: 22 }} />}
-                </Stack>
-              )}
-              {reportsLocked && <CardLock text="Reports from the patient or other doctors need the patient's approval" />}
-            </Stack>
-          }
-          action="View medical reports"
-          onOpen={go("medical-reports")}
         />
         <ShortcutCard
           title="Diagnosis Records"
@@ -333,6 +302,24 @@ export function ClinicalShortcuts({
           footer={medsLocked ? <CardLock text="Other doctors' prescriptions need the patient's approval" /> : undefined}
           action="View treatment summary"
           onOpen={go("treatment-summary")}
+        />
+        <AllergyAlertPanel patientId={patientId} variant="card" />
+        <ShortcutCard
+          title="Chronic Conditions"
+          icon="FiHeart"
+          accent="purple"
+          description="Long-term conditions recorded separately from diagnoses"
+          loading={hLoading}
+          error={hError}
+          empty={chronic.length ? null : "No chronic conditions recorded."}
+          stats={[
+            { label: "Active conditions", value: String(chronic.length) },
+            { label: "Doctors", value: String(chronicDoctors) },
+            { label: "Categories", value: String(chronicCategories) },
+            { label: "Latest recorded", value: dayLabel(latest(chronic.map((c) => c.recordedOn ?? c.visitDate ?? c.createdAt))) },
+          ]}
+          action="View chronic conditions"
+          onOpen={go("chronic-conditions")}
         />
       </Box>
     </Box>

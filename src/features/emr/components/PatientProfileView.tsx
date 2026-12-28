@@ -26,6 +26,7 @@ import { ROUTES } from "@/constants/routes";
 import { getErrorMessage } from "@/utils/error";
 import { useEmrWorkspace, useMedicalHistory } from "../hooks";
 import { dayLabel } from "../format";
+import { AllergyAlertPanel } from "@/features/allergies";
 import { PatientHeader } from "./PatientHeader";
 import { VitalsPanel } from "./VitalsPanel";
 import { PreviousConsultations, pastConsultations } from "./PreviousVisits";
@@ -145,6 +146,8 @@ export function PatientProfileView({ patientId }: { patientId: string }) {
             </Button>
           </Stack>
         </Stack>
+
+        <AllergyAlertPanel patientId={patientId} />
 
         {/* 1–2. Patient details + latest vitals (the Workbench header). */}
         <PatientHeader ws={data} />

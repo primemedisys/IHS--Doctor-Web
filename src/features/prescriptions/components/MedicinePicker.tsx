@@ -63,10 +63,13 @@ export function MedicinePicker({
   error,
   disabled,
   autoFocus,
+  onTyping,
 }: {
   /** The line's current printed label ("" when nothing is chosen). */
   value: string;
   onPick: (hit: MedicineHit) => void;
+  /** Called with the text on every keystroke the doctor types (not on picks). */
+  onTyping?: (text: string) => void;
   label?: string;
   error?: string;
   disabled?: boolean;
@@ -130,6 +133,7 @@ export function MedicinePicker({
         onBlur={() => setEditing(false)}
         onInputChange={(_e, v, reason) => {
           if (reason === "input" || reason === "clear") setInput(v);
+          if (reason === "input") onTyping?.(v);
         }}
         onChange={(_e, o) => {
           if (o == null) return;

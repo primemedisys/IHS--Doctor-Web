@@ -128,10 +128,18 @@ export interface BookingReferrals {
   outgoing: BookingReferralMini[];
 }
 
-/** An allergy the patient recorded. */
+/** An ACTIVE allergy record, as embedded in a patient snapshot (migration 061). */
 export interface SnapshotAllergy {
   name: string;
   severity?: string | null;
+  id?: string | null;
+  category?: string | null;
+  reaction?: string | null;
+  criticality?: string | null;
+  verificationStatus?: string | null;
+  source?: string | null;
+  recordedAt?: string | null;
+  updatedAt?: string | null;
 }
 export interface SnapshotCondition {
   name: string;
@@ -187,6 +195,8 @@ export interface PatientSnapshot {
   city: string | null;
   state: string | null;
   allergies: SnapshotAllergy[];
+  /** The patient's explicit declaration — an empty list alone never means "none". */
+  noKnownAllergies?: boolean;
   conditions: SnapshotCondition[];
   currentMedications: SnapshotMedication[];
   uploadedRecords: SnapshotRecord[];

@@ -74,14 +74,6 @@ export const CHART_CSS = `
 .chart .crumb:hover{color:var(--primary);}
 
 /* ---------- allergy alert band (the signature) ---------- */
-.chart .allergyband{display:flex; align-items:center; gap:13px; background:var(--crit-soft); border:1px solid var(--crit-line); border-left:4px solid var(--crit); border-radius:var(--r-sm); padding:12px 16px; margin-bottom:14px;}
-.chart .allergyband .ab-ic{width:30px; height:30px; border-radius:8px; background:var(--crit); color:#fff; display:grid; place-items:center; flex:0 0 auto;}
-.chart .allergyband .ab-lab{font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; color:var(--crit);}
-.chart .allergyband .ab-list{font-size:14px; font-weight:600; color:var(--ink); margin-top:1px;}
-.chart .allergyband .ab-list b{color:var(--crit);}
-.chart .allergyband.clear{background:var(--ok-soft); border-color:var(--ok-line); border-left-color:var(--ok);}
-.chart .allergyband.clear .ab-ic{background:var(--ok);}
-.chart .allergyband.clear .ab-lab{color:var(--ok);}
 
 /* ---------- patient banner ---------- */
 .chart .banner{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sh-sm); padding:20px 22px; margin-bottom:14px;}
@@ -395,4 +387,10 @@ export const CHART_CSS = `
 .chart .MuiCircularProgress-root{color:var(--primary);}
 
 @media (prefers-reduced-motion:reduce){ .chart *{animation:none !important; transition:none !important;} }
+
+/* Backend-supplied names, diagnoses and treatments read in Title Case.
+   Phone / ids (.mono) and the dash placeholder are left alone. */
+.chart .pname,.chart .identifiers,.chart .bcol .v,.chart .factline .fv:not(.mono),
+.chart .who .nm,.chart .who .sub,.chart .dx,.chart .tx,.chart .mk{text-transform:capitalize;}
+.chart .mono,.chart .mrn{text-transform:none;}
 `;

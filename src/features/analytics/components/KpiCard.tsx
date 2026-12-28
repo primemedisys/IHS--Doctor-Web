@@ -148,57 +148,63 @@ export function KpiCard({
       sx={(t) => ({
         display: "flex",
         flexDirection: "column",
-        gap: 0.75,
-        p: 1.5,
+        gap: 0.5,
+        p: 1.25,
         height: "100%",
-        minHeight: 140,
+        minHeight: 56,
         minWidth: 0,
         borderRadius: `${t.tokens.radius.xl}px`,
         bgcolor: card.bg,
         borderColor: card.border,
         opacity: stale ? 0.6 : 1,
-        transition: t.transitions.create("opacity", { duration: t.tokens.duration.fast }),
+        boxShadow: `0 1px 2px ${alpha(card.fg, 0.08)}`,
+        transition: t.transitions.create(["opacity", "box-shadow", "transform", "border-color"], { duration: t.tokens.duration.fast }),
+        "&:hover": { transform: "translateY(-2px)", borderColor: card.fg, boxShadow: `0 6px 16px ${alpha(card.fg, 0.22)}` },
+        "&:focus-within": { borderColor: card.fg },
+        "@media (prefers-reduced-motion: reduce)": { transition: "none", "&:hover": { transform: "none" } },
       })}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
         <AccentTile
           icon={icon}
-          size={34}
-          iconSize={17}
+          size={30}
+          iconSize={15}
           accent={off ? "grey" : KPI_TONE_ACCENT[tone]}
           sx={{ bgcolor: "rgba(255,255,255,0.7)", color: card.fg }}
         />
-        <Typography variant="body2" component="h3" sx={{ fontWeight: 700, flex: 1, minWidth: 0, lineHeight: 1.3, color: card.heading }}>
+        <Typography variant="body2" component="h3" sx={{ fontWeight: 700, fontSize: 13, flex: 1, minWidth: 0, lineHeight: 1.3, color: card.heading }}>
           {title}
         </Typography>
         {info && <InfoTip text={info} />}
-      </Stack>
-
-      {unavailable ? (
-        <Box>
-          <Typography sx={{ fontWeight: 700, fontSize: 18, color: card.heading, lineHeight: 1.3 }}>Not tracked yet</Typography>
-          <Tooltip title={unavailable.reason} placement="bottom-start">
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              component="p"
-              sx={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}
-            >
-              {unavailable.reason}
-            </Typography>
-          </Tooltip>
-        </Box>
-      ) : (
-        <Stack direction="row" spacing={1} sx={{ alignItems: "baseline", flexWrap: "wrap", rowGap: 0.5 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: { xs: 22, md: 24 }, lineHeight: 1.15, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere", color: card.heading }}>
+        {unavailable ? (
+          <Typography sx={{ fontWeight: 700, fontSize: 13, color: card.heading, lineHeight: 1.3, whiteSpace: "nowrap" }}>Not tracked yet</Typography>
+        ) : (
+          <Typography sx={{ fontWeight: 800, fontSize: { xs: 20, md: 22 }, lineHeight: 1.15, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere", color: card.heading, textAlign: "right", flexShrink: 0 }}>
             {value}
           </Typography>
-          {comparison && <ComparisonChip {...comparison} />}
-        </Stack>
+        )}
+      </Stack>
+
+      {unavailable && (
+        <Tooltip title={unavailable.reason} placement="bottom-start">
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            component="p"
+            sx={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+          >
+            {unavailable.reason}
+          </Typography>
+        </Tooltip>
+      )}
+      {comparison && !unavailable && (
+        <Box sx={{ alignSelf: "flex-end" }}>
+          <ComparisonChip {...comparison} />
+        </Box>
       )}
 
       {subtitle && !off && (
-        <Typography variant="body2" sx={{ lineHeight: 1.4, color: card.fg }}>
+        <Typography variant="body2" sx={{ lineHeight: 1.35, fontSize: 12.5, color: card.fg }}>
           {subtitle}
         </Typography>
       )}
@@ -208,7 +214,6 @@ export function KpiCard({
         </Typography>
       )}
 
-      <Box sx={{ flex: 1 }} />
       {sparkline && !off && <Sparkline values={sparkline} color={card.fg} label={`${title} trend`} />}
       {href && (
         <Typography
@@ -235,7 +240,7 @@ export function KpiCard({
 
 export function KpiCardSkeleton() {
   return (
-    <Paper variant="outlined" sx={(t) => ({ p: 1.5, minHeight: 140, borderRadius: `${t.tokens.radius.xl}px` })}>
+    <Paper variant="outlined" sx={(t) => ({ p: 1.25, minHeight: 56, borderRadius: `${t.tokens.radius.xl}px` })}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         <Skeleton variant="rounded" width={34} height={34} />
         <Skeleton width="55%" />
@@ -255,5 +260,5 @@ export const KPI_GRID_COLUMNS = {
 } as const;
 
 export function KpiGrid({ children, columns = KPI_GRID_COLUMNS }: { children: ReactNode; columns?: Record<string, string> }) {
-  return <Box sx={{ display: "grid", gap: 1.5, alignItems: "stretch", gridTemplateColumns: columns }}>{children}</Box>;
+  return <Box sx={{ display: "grid", gap: 1.25, alignItems: "stretch", gridTemplateColumns: columns }}>{children}</Box>;
 }

@@ -673,22 +673,22 @@ function VisitDrawer({ sel, h, onClose, onView }: { sel: { row?: DashRow; ev?: D
 // ── Analytics ───────────────────────────────────────────────────────────────
 function Card({ title, children, empty }: { title: string; children?: React.ReactNode; empty?: string | null }) {
   return (
-    <Paper variant="outlined" sx={{ p: 1.25, minWidth: 0, borderRadius: "14px", borderColor: BLUE_BD, boxShadow: "0 1px 3px rgba(16,37,77,0.05)" }}>
-      <Typography sx={{ fontWeight: 700, fontSize: 13, mb: 1, color: NAVY }}>{title}</Typography>
-      {empty ? <Muted>{empty}</Muted> : <Box sx={{ height: 210 }}>{children}</Box>}
+    <Paper variant="outlined" sx={{ p: 0.75, minWidth: 0, borderRadius: "10px", borderColor: BLUE_BD, boxShadow: "0 1px 3px rgba(16,37,77,0.05)" }}>
+      <Typography noWrap title={title} sx={{ fontWeight: 700, fontSize: 10.5, mb: 0.5, color: NAVY }}>{title}</Typography>
+      {empty ? <Typography sx={{ fontSize: 10, color: "text.secondary", lineHeight: 1.3, minHeight: 90 }}>{empty}</Typography> : <Box sx={{ height: 120 }}>{children}</Box>}
     </Paper>
   );
 }
-const grid = { display: "grid", gap: 1.25, gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "repeat(2, minmax(0,1fr))", lg: "repeat(3, minmax(0,1fr))", xl: "repeat(4, minmax(0,1fr))" } } as const;
+const grid = { display: "grid", gap: 0.75, gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" } as const;
 
 function Bars({ data, color = "#7543C6", horizontal }: { data: { name: string; value: number }[]; color?: string; horizontal?: boolean }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} layout={horizontal ? "vertical" : "horizontal"} margin={{ left: horizontal ? 8 : -20, right: 8 }}>
+      <BarChart data={data} layout={horizontal ? "vertical" : "horizontal"} margin={{ left: horizontal ? 2 : -28, right: 4, top: 2 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-        {horizontal ? <><XAxis type="number" allowDecimals={false} fontSize={11} /><YAxis type="category" dataKey="name" width={110} fontSize={11} /></> : <><XAxis dataKey="name" fontSize={11} /><YAxis allowDecimals={false} fontSize={11} /></>}
+        {horizontal ? <><XAxis type="number" allowDecimals={false} fontSize={8} /><YAxis type="category" dataKey="name" width={56} fontSize={8} /></> : <><XAxis dataKey="name" fontSize={8} /><YAxis allowDecimals={false} fontSize={8} /></>}
         <Tooltip />
-        <Bar dataKey="value" name="Count" fill={color} radius={[4, 4, 0, 0]} maxBarSize={28} />
+        <Bar dataKey="value" name="Count" fill={color} radius={[4, 4, 0, 0]} maxBarSize={14} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -697,10 +697,10 @@ function Donut({ data }: { data: { name: string; value: number }[] }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" innerRadius={45} outerRadius={75} paddingAngle={2}>
+        <Pie data={data} dataKey="value" nameKey="name" innerRadius={22} outerRadius={38} paddingAngle={2}>
           {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
         </Pie>
-        <Tooltip /><Legend wrapperStyle={{ fontSize: 11 }} />
+        <Tooltip /><Legend iconSize={6} wrapperStyle={{ fontSize: 8 }} />
       </PieChart>
     </ResponsiveContainer>
   );
@@ -708,10 +708,10 @@ function Donut({ data }: { data: { name: string; value: number }[] }) {
 function Trend({ data, color = "#7543C6" }: { data: { label: string; value: number }[]; color?: string }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={data} margin={{ left: -20, right: 8 }}>
+      <LineChart data={data} margin={{ left: -28, right: 4, top: 2 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-        <XAxis dataKey="label" fontSize={11} /><YAxis allowDecimals={false} fontSize={11} /><Tooltip />
-        <Line type="monotone" dataKey="value" name="Count" stroke={color} strokeWidth={2} dot={{ r: 3 }} />
+        <XAxis dataKey="label" fontSize={8} /><YAxis allowDecimals={false} fontSize={8} /><Tooltip />
+        <Line type="monotone" dataKey="value" name="Count" stroke={color} strokeWidth={1.5} dot={{ r: 1.5 }} />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -743,7 +743,7 @@ function Analytics({ h, docs, events, rows, vitals }: { h: MedicalHistory; docs:
   const chronic = new Set(h.longTermConditions.map((c) => c.title).filter(Boolean)).size;
 
   return (
-    <Stack spacing={2}>
+    <Stack spacing={1}>
       <Typography variant="h6" component="h2" sx={{ fontWeight: 700 }}>Clinical analytics</Typography>
       <StatRow tone="purple" stats={[
         { label: "Consultations", value: String(visits.length) },
@@ -753,7 +753,7 @@ function Analytics({ h, docs, events, rows, vitals }: { h: MedicalHistory; docs:
         { label: "Chronic conditions", value: String(chronic) },
       ]} />
 
-      <Typography sx={{ fontWeight: 700, fontSize: 13, color: "text.secondary" }}>Consultations</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: 12, color: "text.secondary" }}>Consultations</Typography>
       <Box sx={grid}>
         <Card title="By doctor" empty={need(visits)}><Bars horizontal data={countBy(visits, (r) => r.doctor?.name ?? "Not recorded")} /></Card>
         <Card title="By specialty" empty={need(visits.filter((r) => r.specialties.length))}><Bars data={countBy(visits.flatMap((r) => r.specialties.map((s) => ({ s }))), (x) => x.s)} color="#138477" /></Card>
@@ -761,7 +761,7 @@ function Analytics({ h, docs, events, rows, vitals }: { h: MedicalHistory; docs:
         <Card title="Monthly consultations" empty={need(byMonth(visits, (r) => r.date), 2)}><Trend data={byMonth(visits, (r) => r.date)} /></Card>
       </Box>
 
-      <Typography sx={{ fontWeight: 700, fontSize: 13, color: "text.secondary" }}>Diagnoses</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: 12, color: "text.secondary" }}>Diagnoses</Typography>
       <Box sx={grid}>
         <Card title="Provisional vs confirmed (as recorded)" empty={need(dxEvents)}><Donut data={dxTypes} /></Card>
         <Card title="Diagnoses over time" empty={need(byMonth(dxEvents, (e) => e.date), 2)}><Trend data={byMonth(dxEvents, (e) => e.date)} color="#D97706" /></Card>
@@ -770,14 +770,14 @@ function Analytics({ h, docs, events, rows, vitals }: { h: MedicalHistory; docs:
         </Card>
       </Box>
 
-      <Typography sx={{ fontWeight: 700, fontSize: 13, color: "text.secondary" }}>Reports and investigations</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: 12, color: "text.secondary" }}>Reports and investigations</Typography>
       <Box sx={grid}>
         <Card title="Reports by type" empty={need(docs)}><Bars data={countBy(docs, reportGroup)} color="#138477" horizontal /></Card>
         <Card title="Reports by test month" empty={need(reportsMonth, 2)}><Trend data={reportsMonth} color="#138477" /></Card>
         <Card title="Tests advised" empty={need(h.investigations)}><Bars horizontal data={countBy(h.investigations, (i) => i.title)} color="#138477" /></Card>
       </Box>
 
-      <Typography sx={{ fontWeight: 700, fontSize: 13, color: "text.secondary" }}>Medicines and prescriptions</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: 12, color: "text.secondary" }}>Medicines and prescriptions</Typography>
       <Box sx={grid}>
         <Card title={`Current (${currentMeds}) vs historical (${Math.max(allMeds - currentMeds, 0)}) medicines`} empty={need(medRows)}>
           <Donut data={[{ name: "Within prescribed duration", value: currentMeds }, { name: "Course ended / no duration", value: Math.max(allMeds - currentMeds, 0) }].filter((d) => d.value > 0)} />
@@ -786,7 +786,7 @@ function Analytics({ h, docs, events, rows, vitals }: { h: MedicalHistory; docs:
         <Card title="Prescriptions per month" empty={need(byMonth(rx, (r) => r.visitDate ?? r.finalizedAt?.slice(0, 10) ?? null), 2)}><Trend data={byMonth(rx, (r) => r.visitDate ?? r.finalizedAt?.slice(0, 10) ?? null)} color="#16834A" /></Card>
       </Box>
 
-      <Typography sx={{ fontWeight: 700, fontSize: 13, color: "text.secondary" }}>Vitals</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: 12, color: "text.secondary" }}>Vitals</Typography>
       <Box sx={grid}>
         {VITAL_CHARTS.map((vc) => {
           const data = vSorted.map((e) => ({ label: dayLabel(e.recordedOn, { year: "2-digit" }), ...Object.fromEntries(vc.series.map((s) => [s.key, e.values[s.key] == null || e.values[s.key] === "" ? null : Number(e.values[s.key])])) }));
@@ -794,10 +794,10 @@ function Analytics({ h, docs, events, rows, vitals }: { h: MedicalHistory; docs:
           return (
             <Card key={vc.title} title={`${vc.title} (${vc.unit})`} empty={points >= 2 ? null : points === 1 ? "Only one reading recorded — no trend to show." : "No readings recorded."}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data} margin={{ left: -15, right: 8 }}>
+                <LineChart data={data} margin={{ left: -28, right: 4, top: 2 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                  <XAxis dataKey="label" fontSize={11} /><YAxis fontSize={11} domain={["auto", "auto"]} unit="" /><Tooltip /><Legend wrapperStyle={{ fontSize: 11 }} />
-                  {vc.series.map((s) => <Line key={s.key} type="monotone" dataKey={s.key} name={`${s.name} (${vc.unit})`} stroke={s.color} strokeWidth={2} dot={{ r: 3 }} connectNulls={false} />)}
+                  <XAxis dataKey="label" fontSize={8} /><YAxis fontSize={8} domain={["auto", "auto"]} unit="" /><Tooltip /><Legend iconSize={6} wrapperStyle={{ fontSize: 8 }} />
+                  {vc.series.map((s) => <Line key={s.key} type="monotone" dataKey={s.key} name={`${s.name} (${vc.unit})`} stroke={s.color} strokeWidth={1.5} dot={{ r: 1.5 }} connectNulls={false} />)}
                 </LineChart>
               </ResponsiveContainer>
             </Card>
@@ -805,7 +805,7 @@ function Analytics({ h, docs, events, rows, vitals }: { h: MedicalHistory; docs:
         })}
       </Box>
 
-      <Typography sx={{ fontWeight: 700, fontSize: 13, color: "text.secondary" }}>Treatment and follow-up</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: 12, color: "text.secondary" }}>Treatment and follow-up</Typography>
       <Box sx={grid}>
         <Card title="Follow-up status" empty={need(fups)}><Bars data={countBy(fups, (e) => e.detail?.split(" · ").pop() ?? "Scheduled")} color="#D97706" /></Card>
         <Card title="Treatment plans over time" empty={need(byMonth(treat, (e) => e.date), 2)}><Trend data={byMonth(treat, (e) => e.date)} color="#16834A" /></Card>

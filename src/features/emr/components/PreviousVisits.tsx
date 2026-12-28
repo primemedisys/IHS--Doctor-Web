@@ -22,6 +22,7 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import Collapse from "@mui/material/Collapse";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -33,6 +34,7 @@ import { useMedicalHistory } from "../hooks";
 import { dayLabel, istToday, timeLabel, VISIT_STATUS } from "../format";
 import { ConsultationRecord, historyLabel } from "./HistoryViews";
 import { LockedNotice, RecordAccessBar } from "./RecordAccess";
+import { ExpandToggle } from "./ExpandToggle";
 import type { EmrIdentity, HistoryConsultation, MedicalHistory } from "@/types/emr";
 
 const PAGE = 5;
@@ -162,17 +164,22 @@ export function PreviousConsultations({
   currentBookingId,
   patient,
   showAccessBar = true,
+  embedded = false,
 }: {
   patientId: string;
   currentBookingId: string | null;
   patient?: EmrIdentity;
   showAccessBar?: boolean;
+  /** Rendered inside another card (Smart consultation): no border / radius of its own. */
+  embedded?: boolean;
 }) {
   const q = useMedicalHistory(patientId);
   const [shown, setShown] = useState(PAGE);
   // One record by default — the latest COMPLETED previous consultation — so the
   // block stays short; "View All" lists every earlier visit (newest first).
   const [showAll, setShowAll] = useState(false);
+  // The whole block is collapsed until the doctor asks for it (keeps the workbench short).
+  const [expanded, setExpanded] = useState(false);
   // The latest consultation starts open; the doctor opens any other on demand.
   const [open, setOpen] = useState<Set<string> | null>(null);
 
@@ -195,7 +202,7 @@ export function PreviousConsultations({
       component="section"
       variant="outlined"
       aria-labelledby="previous-consultations-title"
-      sx={(t) => ({ minWidth: 0, borderRadius: `${t.tokens.radius.xl}px`, overflow: "hidden" })}
+      sx={(t) => ({ minWidth: 0, borderRadius: embedded ? 0 : `${t.tokens.radius.xl}px`, overflow: "hidden", ...(embedded ? { border: 0, borderTop: `1px solid ${t.palette.divider}` } : {}) })}
     >
       <Stack
         direction="row"
@@ -207,9 +214,19 @@ export function PreviousConsultations({
           Previous Consultations
         </Typography>
         {q.data && <Chip size="small" label={past.length} />}
-        <Typography variant="caption" color="text.secondary" sx={{ ml: { md: "auto" } }}>Read-only · newest first</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ ml: { md: "auto" }, display: { xs: "none", sm: "block" } }}>Read-only · newest first</Typography>
+        <Box sx={{ ml: { xs: "auto", sm: 0 } }}>
+          <ExpandToggle
+            expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            collapsedLabel="Previous Consultations"
+            expandedLabel="Hide"
+            controls="previous-consultations-body"
+          />
+        </Box>
       </Stack>
 
+      <Collapse in={expanded} timeout="auto" unmountOnExit id="previous-consultations-body">
       <Stack spacing={1.5} sx={{ p: { xs: 1.5, md: 2 }, minWidth: 0 }}>
         {showAccessBar && <RecordAccessBar />}
         {q.isLoading && <Muted>Loading previous consultations…</Muted>}
@@ -291,6 +308,7 @@ export function PreviousConsultations({
           </>
         )}
       </Stack>
+      </Collapse>
     </Paper>
   );
 }

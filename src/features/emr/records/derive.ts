@@ -127,5 +127,25 @@ export function evidenceOf(h: MedicalHistory, bookingId: string | null) {
 export const doctorsIn = (h: MedicalHistory) =>
   new Map(h.consultations.filter((c) => c.visit.doctor).map((c) => [c.visit.doctor!.id, c.visit.doctor!.name ?? "Doctor"]));
 
+/**
+ * A diagnosis is "active" until its author marks it resolved (stored in the
+ * entry's details). A diagnosis only written on a prescription has no entry to
+ * mark, so it stays active.
+ */
+export const lifecycleOf = (r: DiagnosisRow): "active" | "resolved" => (r.entry?.details?.lifecycle === "resolved" ? "resolved" : "active");
+
+/**
+ * Conditions (same ICD code, else same name) that different doctors recorded
+ * differently — a different type (e.g. provisional vs final) or one marked
+ * resolved while another still has it active. Reported, never settled.
+ */
+export function conflictingConditions(rows: DiagnosisRow[]): string[] {
+  const byCondition = new Map<string, DiagnosisRow[]>();
+  for (const r of rows) byCondition.set(conditionKey(r), [...(byCondition.get(conditionKey(r)) ?? []), r]);
+  return [...byCondition.entries()]
+    .filter(([, list]) => new Set(list.map((r) => r.doctor.id ?? r.doctor.name)).size > 1 && (new Set(list.map((r) => r.type)).size > 1 || new Set(list.map(lifecycleOf)).size > 1))
+    .map(([key]) => key);
+}
+
 export const diagnosisTypeLabel = (t: string) =>
   t === "provisional" ? "Provisional (suspected)" : t === "final" ? "Final" : t === "differential" ? "Differential" : t === "from prescription" ? "From prescription" : "Type not recorded";

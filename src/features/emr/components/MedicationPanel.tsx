@@ -26,6 +26,8 @@ import { toast } from "sonner";
 import { Icon } from "@/components/common/Icon";
 import { ROUTES } from "@/constants/routes";
 import { queryKeys } from "@/constants/queryKeys";
+import { CheckNotes, useAllergyCheck, useAllergyTypingNotice, WarningCard } from "@/features/allergies";
+import type { AllergyWarning } from "@/types/allergy";
 import { getErrorMessage } from "@/utils/error";
 import { useBookingPrescription, useCreatePrescription, useUpdatePrescription } from "@/features/prescriptions/hooks";
 import { MedicinePicker } from "@/features/prescriptions/components/MedicinePicker";
@@ -47,6 +49,12 @@ import { emrKeys } from "../hooks";
 import { dayLabel, titleCase } from "../format";
 import type { EmrCatalog, EmrVisit, VisitRxItem } from "@/types/emr";
 import type { DurationUnit, MedicineRoute, MedicineTiming, Prescription, PrescriptionItem } from "@/types/prescription";
+
+/** Which medicine a checked line was — matches an editor row to its warnings. */
+const lineId = (l: { medicineName: string; medicineId?: string | null; medicineMasterId?: string | null }) =>
+  `${l.medicineMasterId ?? ""}|${l.medicineId ?? ""}|${l.medicineName}`;
+const alertId = (w: AllergyWarning) =>
+  `${w.recordId}|${w.riskLevel}|${w.medicineMasterId ?? ""}|${w.medicineId ?? ""}|${w.medicineMasterId || w.medicineId ? "" : w.medicineName}`;
 
 const blankItem = (): PrescriptionItem => ({
   medicineId: null,
@@ -172,6 +180,8 @@ export function ItemsReadOnly({ items }: { items: VisitRxItem[] }) {
 function DraftEditor({ rx, bookingId, catalog, patientId, visits }: { rx: Prescription; bookingId: string; catalog: EmrCatalog; patientId: string; visits: EmrVisit[] }) {
   const update = useUpdatePrescription(rx.id);
   const qc = useQueryClient();
+  // Starting to type a medicine name raises the patient's allergy notification.
+  const { notify: notifyAllergy, dialog: allergyDialog } = useAllergyTypingNotice(patientId);
   // An empty order opens with one line ready to fill in.
   const [items, setItems] = useState<PrescriptionItem[]>(rx.items.length ? rx.items : [blankItem()]);
   const [noMed, setNoMed] = useState(Boolean(rx.noMedication));
@@ -182,6 +192,23 @@ function DraftEditor({ rx, bookingId, catalog, patientId, visits }: { rx: Prescr
   const snapshot = (list: PrescriptionItem[], flag: boolean) => JSON.stringify({ list: list.filter((i) => !isBlankLine(i)), flag });
   const [baseline, setBaseline] = useState(() => snapshot(rx.items, Boolean(rx.noMedication)));
   const dirty = snapshot(items, noMed) !== baseline;
+
+  // ── Allergy check on the picked medicines, as they are picked ─────────────
+  const picked = noMed ? [] : items.filter((it) => it.medicineName.trim());
+  const check = useAllergyCheck(rx.id, picked, !noMed);
+  const warningsFor = (item: PrescriptionItem) =>
+    noMed
+      ? []
+      : (check.data?.warnings ?? []).filter((w) => {
+          const line = check.lines[w.itemIndex];
+          return Boolean(line) && lineId(line!) === lineId(item);
+        });
+  // A warning pops up once per medicine and allergy; editing the strength of an
+  // already-reviewed medicine doesn't raise it again.
+  const [seen, setSeen] = useState<string[]>([]);
+  const attention = check.pending
+    ? []
+    : picked.flatMap(warningsFor).filter((w, i, all) => w.requiresAcknowledgement && !seen.includes(alertId(w)) && all.findIndex((x) => x.key === w.key) === i);
 
   const set = (i: number, patch: Partial<PrescriptionItem>) => setItems((list) => list.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   const rowProblems = items.map((it) => lineProblems(it));
@@ -220,6 +247,7 @@ function DraftEditor({ rx, bookingId, catalog, patientId, visits }: { rx: Prescr
 
   return (
     <Stack spacing={1}>
+      {allergyDialog}
       <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
         <FormControlLabel
           control={<Checkbox size="small" checked={noMed} onChange={(e) => setNoMed(e.target.checked)} />}
@@ -245,9 +273,11 @@ function DraftEditor({ rx, bookingId, catalog, patientId, visits }: { rx: Prescr
               index={i}
               catalog={catalog}
               problems={tried ? rowProblems[i] : {}}
+              warnings={warningsFor(it)}
               duplicateOf={items.findIndex((other, j) => j < i && !isBlankLine(it) && sameMedicine(other, it))}
               onChange={(p) => set(i, p)}
               onRemove={() => setItems((l) => l.filter((_, j) => j !== i))}
+              onTyping={(text) => notifyAllergy(`medicine-${i}`, text)}
             />
           ))}
           <Box>
@@ -257,6 +287,45 @@ function DraftEditor({ rx, bookingId, catalog, patientId, visits }: { rx: Prescr
           </Box>
         </Stack>
       )}
+
+      {!noMed && check.isError && (
+        <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void check.refetch()}>Retry</Button>}>
+          <b>Medication allergy check unavailable.</b> Review the patient&apos;s allergies yourself — the check runs again at signing.
+        </Alert>
+      )}
+      {!noMed && picked.length > 0 && check.pending && (
+        <Typography variant="caption" color="text.secondary" role="status">Checking allergies…</Typography>
+      )}
+      {!noMed && check.data && picked.length > 0 && <CheckNotes check={check.data} />}
+
+      <Dialog open={attention.length > 0} maxWidth="sm" fullWidth aria-labelledby="rx-allergy-title">
+        <DialogTitle id="rx-allergy-title" sx={{ fontWeight: 800 }}>Check this medicine against the patient&apos;s allergies</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={1.25}>
+            {attention.map((w) => (
+              <Box key={w.key}>
+                <WarningCard warning={w} />
+                <Button
+                  size="small"
+                  color="error"
+                  sx={{ mt: 0.5 }}
+                  onClick={() => setItems((list) => list.filter((it) => !warningsFor(it).some((x) => x.key === w.key)))}
+                >
+                  Remove {w.medicineName}
+                </Button>
+              </Box>
+            ))}
+            <Typography variant="caption" color="text.secondary">
+              Keeping the medicine records nothing yet: you must acknowledge each warning (with a reason for severe ones) when you sign.
+            </Typography>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="contained" onClick={() => setSeen((list) => [...list, ...attention.map(alertId)])}>
+            I have reviewed — keep for now
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {tried && problems.length > 0 && (
         <Alert severity="warning" sx={{ py: 0 }}>
@@ -299,17 +368,21 @@ function ItemRow({
   index,
   catalog,
   problems,
+  warnings,
   duplicateOf,
   onChange,
   onRemove,
+  onTyping,
 }: {
   item: PrescriptionItem;
   index: number;
   catalog: EmrCatalog;
   problems: ReturnType<typeof lineProblems>;
+  warnings: AllergyWarning[];
   duplicateOf: number;
   onChange: (p: Partial<PrescriptionItem>) => void;
   onRemove: () => void;
+  onTyping: (text: string) => void;
 }) {
   // Strength from the picked record is shown as-is; it is typed only when the record has none.
   const fromRecord = Boolean((item.medicineMasterId || item.medicineId) && item.strength);
@@ -346,6 +419,7 @@ function ItemRow({
             label={`Medicine ${index + 1}`}
             error={problems.medicine}
             autoFocus={!item.medicineName && index > 0}
+            onTyping={onTyping}
             onPick={(hit) => {
               onChange(fromHit(hit, item));
             }}
@@ -461,6 +535,12 @@ function ItemRow({
           slotProps={{ htmlInput: { maxLength: 255 } }}
         />
       </Box>
+
+      {warnings.length > 0 && (
+        <Stack spacing={0.75} sx={{ mt: 0.75 }}>
+          {warnings.map((w) => <WarningCard key={w.key} warning={w} />)}
+        </Stack>
+      )}
     </Paper>
   );
 }

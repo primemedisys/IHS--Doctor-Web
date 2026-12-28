@@ -155,6 +155,15 @@ export function useUpdateEntry(patientId: string) {
   });
 }
 
+/** Mark a diagnosis active or resolved (its author only — the server enforces it). */
+export function useSetDiagnosisStatus(patientId: string) {
+  const invalidate = usePatientInvalidation(patientId);
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "active" | "resolved" }) => emrService.setDiagnosisStatus(id, status),
+    onSuccess: invalidate,
+  });
+}
+
 export function useRetireEntry(patientId: string) {
   const invalidate = usePatientInvalidation(patientId);
   return useMutation({

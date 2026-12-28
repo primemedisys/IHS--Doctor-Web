@@ -33,6 +33,7 @@ import {
 import { toast } from "sonner";
 import { Loading, ErrorState } from "@/components/feedback";
 import { ROUTES } from "@/constants/routes";
+import { riskOf } from "@/features/allergies/format";
 import { FollowUpPanel } from "@/features/follow-ups";
 import { PrescriptionActionButton } from "@/features/prescriptions";
 // Deep imports, not the `@/features/referrals` barrel: that barrel pulls in the
@@ -44,6 +45,7 @@ import { getErrorMessage } from "@/utils/error";
 import { formatCurrency, getInitials } from "@/utils/format";
 import { useAppointment, useCompleteAppointment, useMarkPaid } from "../hooks";
 import { STATUS_META, timeLabel, dateLabel, paymentLabel, isUpiQrPayment } from "./appointment-format";
+import type { AllergyRisk } from "@/types/allergy";
 import type { IncomingReferral } from "@/types/referral";
 
 export interface AppointmentDetailDialogProps {
@@ -60,6 +62,8 @@ export interface AppointmentDetailDialogProps {
 
 /** The four accents the dialog paints with, resolved once per use. */
 type Accent = "primary" | "secondary" | "success" | "warning" | "error";
+/** Assessed allergy risk → accent; the pill text always says it too. */
+const RISK_ACCENT: Record<AllergyRisk, Accent> = { severe: "error", moderate: "warning", mild: "success", unknown: "primary" };
 const soft = (t: Theme, c: Accent) => alpha(t.palette[c].main, t.palette.mode === "dark" ? 0.2 : 0.1);
 const line = (t: Theme, c: Accent) => alpha(t.palette[c].main, t.palette.mode === "dark" ? 0.4 : 0.28);
 const ink = (t: Theme, c: Accent) => (t.palette.mode === "dark" ? t.palette[c].light : t.palette[c].dark);
@@ -643,15 +647,16 @@ export function AppointmentDetailDialog({ appointmentId, open, onClose, referral
                         {snapshot.allergies.length ? (
                           <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }} useFlexGap>
                             {snapshot.allergies.map((a) => (
-                              <Pill key={a.name} accent="error" icon={<FiAlertTriangle size={11} />}>
-                                {a.name}
-                                {a.severity ? ` · ${a.severity}` : ""}
+                              <Pill key={a.name} accent={RISK_ACCENT[riskOf(a)]} icon={<FiAlertTriangle size={11} />}>
+                                {a.name} · {a.severity ?? "severity not assessed"}
+                                {a.criticality === "high" ? " · high risk" : ""}
+                                {a.reaction ? ` · ${a.reaction}` : ""}
                               </Pill>
                             ))}
                           </Stack>
                         ) : (
                           <Typography variant="body2" color="text.secondary">
-                            None known
+                            {snapshot.noKnownAllergies ? "No known allergies (declared)" : "Not recorded"}
                           </Typography>
                         )}
                       </SnapTile>

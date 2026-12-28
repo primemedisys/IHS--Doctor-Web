@@ -1,6 +1,7 @@
 export { ClinicalRecordsPage } from "./ClinicalRecordsPage";
 export { MedicalReportsPage } from "./MedicalReportsPage";
 export { DiagnosisRecordsPage } from "./DiagnosisRecordsPage";
+export { ChronicConditionsPage } from "./ChronicConditionsPage";
 export { TreatmentSummaryPage } from "./TreatmentSummaryPage";
 export { ClinicalDashboardPage } from "./ClinicalDashboardPage";
 export { MedicineDashboardPage } from "./MedicineDashboardPage";

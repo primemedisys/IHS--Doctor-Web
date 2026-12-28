@@ -44,15 +44,15 @@ const initials = (name: string | null) =>
  * The doctor's four categories (their own list, in their order). Colour is a
  * scanning aid on top of the label, never the only signal.
  */
-const STATUS_META: Record<PatientStatus, { label: string; color: "info" | "success" | "warning" | "secondary" }> = {
+export const STATUS_META: Record<PatientStatus, { label: string; color: "info" | "success" | "warning" | "secondary" }> = {
   new_patient: { label: "New patient", color: "success" },
   opd_followup: { label: "OPD follow-up", color: "info" },
   surgery_pending: { label: "Surgery pending", color: "warning" },
   surgery_followup: { label: "Surgery follow-up", color: "secondary" },
 };
-const STATUS_ORDER: PatientStatus[] = ["new_patient", "opd_followup", "surgery_pending", "surgery_followup"];
+export const STATUS_ORDER: PatientStatus[] = ["new_patient", "opd_followup", "surgery_pending", "surgery_followup"];
 
-const SORTS: { value: MyPatientsQuery["sort"]; label: string }[] = [
+export const SORTS: { value: MyPatientsQuery["sort"]; label: string }[] = [
   { value: "recent", label: "Last visit: newest" },
   { value: "oldest", label: "Last visit: oldest" },
   { value: "name", label: "Name A–Z" },
@@ -60,7 +60,7 @@ const SORTS: { value: MyPatientsQuery["sort"]; label: string }[] = [
 ];
 
 /** The coloured dot + label a status renders as, in the select and the menu. */
-function StatusLabel({ status }: { status: PatientStatus }) {
+export function StatusLabel({ status }: { status: PatientStatus }) {
   const meta = STATUS_META[status];
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>

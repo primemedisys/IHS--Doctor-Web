@@ -20,6 +20,7 @@ import { Icon } from "@/components/common/Icon";
 import { ErrorState } from "@/components/feedback";
 import { CARD_TONES, type CardTone } from "@/theme/palette";
 import { getErrorMessage } from "@/utils/error";
+import { AllergyDetailsDialog } from "@/features/allergies";
 import { useTimeline } from "../hooks";
 import { dayLabel, instantLabel, timeLabel } from "../format";
 import type { TimelineEvent, TimelineEventType, TimelineGroup } from "@/types/emr";
@@ -27,10 +28,12 @@ import type { TimelineEvent, TimelineEventType, TimelineGroup } from "@/types/em
 const GROUPS: { value: TimelineGroup; label: string }[] = [
   { value: "all", label: "All events" },
   { value: "consultations", label: "Consultations" },
+  { value: "diagnoses_allergies", label: "Diagnoses & allergies" },
   { value: "diagnoses", label: "Diagnoses" },
   { value: "investigations", label: "Investigations & reports" },
   { value: "prescriptions", label: "Prescriptions" },
   { value: "followups", label: "Follow-ups" },
+  { value: "allergies", label: "Allergies" },
 ];
 
 const TYPE: Record<TimelineEventType, { label: string; icon: string; tone: CardTone }> = {
@@ -44,6 +47,7 @@ const TYPE: Record<TimelineEventType, { label: string; icon: string; tone: CardT
   report: { label: "Report", icon: "FiFileText", tone: "teal" },
   prescription: { label: "Prescription", icon: "FiCheckCircle", tone: "green" },
   follow_up: { label: "Follow-up", icon: "FiCalendar", tone: "orange" },
+  allergy: { label: "Allergy", icon: "FiAlertTriangle", tone: "red" },
 };
 
 const LIMIT = 15;
@@ -65,6 +69,8 @@ export function TimelinePanel({
   const [to, setTo] = useState("");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
+  // An allergy event opens the patient's allergy details as a popup.
+  const [allergyOpen, setAllergyOpen] = useState(false);
 
   // Filters change the result set, so they always return to page 1.
   const set = <T,>(setter: (v: T) => void) => (v: T) => {
@@ -80,6 +86,9 @@ export function TimelinePanel({
     order,
     page,
     limit: LIMIT,
+    // Pages limited to one subject (diagnoses, reports…) keep to it; the
+    // general timeline carries allergy changes too.
+    includeAllergies: !groups || undefined,
   });
   const data = q.data;
   const options = GROUPS.filter((g) => !groups || groups.includes(g.value));
@@ -128,7 +137,7 @@ export function TimelinePanel({
         </Typography>
       ) : (
         <Box component="ol" sx={{ listStyle: "none", m: 0, p: 0, opacity: q.isFetching ? 0.6 : 1, transition: "opacity 150ms" }}>
-          {data.events.map((e, i) => <EventRow key={e.id} e={e} last={i === data.events.length - 1} />)}
+          {data.events.map((e, i) => <EventRow key={e.id} e={e} last={i === data.events.length - 1} onOpenAllergy={() => setAllergyOpen(true)} />)}
         </Box>
       )}
 
@@ -142,6 +151,7 @@ export function TimelinePanel({
       {data?.capped.consultations && (
         <Typography variant="caption" color="text.secondary">Showing the most recent consultations; older ones are not loaded.</Typography>
       )}
+      <AllergyDetailsDialog patientId={patientId} open={allergyOpen} onClose={() => setAllergyOpen(false)} />
     </Stack>
   );
 }
@@ -159,6 +169,7 @@ const TONE: Record<TimelineEventType, { bg: string; border: string; fg: string; 
   investigation: CARD_TONES.teal,
   vitals: CARD_TONES.blue,
   follow_up: INDIGO,
+  allergy: CARD_TONES.red,
 };
 
 const timeOf = (at: string | null) => {
@@ -171,12 +182,13 @@ const timeOf = (at: string | null) => {
  * The date, title, doctor, specialty and consultation reference are always
  * visible; "More" reveals every stored detail and the source record.
  */
-function EventRow({ e, last }: { e: TimelineEvent; last: boolean }) {
+function EventRow({ e, last, onOpenAllergy }: { e: TimelineEvent; last: boolean; onOpenAllergy: () => void }) {
   const [open, setOpen] = useState(false);
   const meta = TYPE[e.type];
   const tone = TONE[e.type];
   const time = timeOf(e.at);
   const who = e.doctor?.name ?? null;
+  const isAllergy = e.type === "allergy";
   const more = e.details.length > 2 || Boolean(e.clinic?.name) || Boolean(e.uploadedAt);
   return (
     <Box
@@ -225,8 +237,24 @@ function EventRow({ e, last }: { e: TimelineEvent; last: boolean }) {
 
       {/* Content card */}
       <Box
+        {...(isAllergy
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-haspopup": "dialog" as const,
+              "aria-label": `${e.title}. Open allergy details`,
+              onClick: onOpenAllergy,
+              onKeyDown: (ev: React.KeyboardEvent) => {
+                if (ev.key === "Enter" || ev.key === " ") {
+                  ev.preventDefault();
+                  onOpenAllergy();
+                }
+              },
+            }
+          : {})}
         sx={{
           gridColumn: { xs: "2", sm: "3" },
+          ...(isAllergy ? { cursor: "pointer", "&:focus-visible": { outline: `2px solid ${tone.fg}`, outlineOffset: 2 } } : {}),
           gridRow: { xs: 2, sm: "auto" },
           minWidth: 0,
           border: 1,
@@ -265,10 +293,15 @@ function EventRow({ e, last }: { e: TimelineEvent; last: boolean }) {
                 </Typography>
               </Box>
             </Collapse>
-            <Button size="small" onClick={() => setOpen((v) => !v)} aria-expanded={open} sx={{ mt: 0.25, px: 0.5, minWidth: 0 }} endIcon={<Icon name={open ? "FiChevronUp" : "FiChevronDown"} size={14} />}>
+            <Button size="small" onClick={(ev) => { ev.stopPropagation(); setOpen((v) => !v); }} aria-expanded={open} sx={{ mt: 0.25, px: 0.5, minWidth: 0 }} endIcon={<Icon name={open ? "FiChevronUp" : "FiChevronDown"} size={14} />}>
               {open ? "Less" : "More"}
             </Button>
           </>
+        )}
+        {isAllergy && (
+          <Typography variant="caption" sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5, fontWeight: 700, color: tone.fg }}>
+            View allergy details <Icon name="FiArrowRight" size={13} />
+          </Typography>
         )}
       </Box>
     </Box>
