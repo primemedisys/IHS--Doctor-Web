@@ -15,7 +15,6 @@ import {
   FiActivity,
   FiAlertTriangle,
   FiCalendar,
-  FiCheckCircle,
   FiChevronLeft,
   FiChevronRight,
   FiEdit2,
@@ -177,7 +176,7 @@ function EditRecordDateDialog({
  * off one continuous rail with the current consultation pinned to it.
  *
  * Second, colour is a clinical instrument and nothing else. The page paints in
- * ink on chart paper, spending exactly one bold accent — the red allergy band
+ * ink on chart paper, spending exactly one bold accent — the allergy alert
  * at the top, the hospital wristband — and reserving the severity palette for
  * findings. A section tinted for decoration would compete with a critical SpO₂
  * for the same glance.
@@ -525,38 +524,6 @@ export function PatientDescriptionView({ bookingId }: { bookingId: string }) {
                         .join(", ")
                     : "None recorded"}
                 </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ── The wristband ────────────────────────────────────────────────
-              The page's one bold accent. An allergy is the only fact here that
-              can make a correct prescription harm somebody, so it is read
-              before any clinical data — but it now sits UNDER the patient card
-              rather than above it: a band declaring "no known allergies" over
-              an unnamed page states it about nobody. Name first, then the
-              warning that attaches to that name.
-
-              When there is nothing to declare it turns green and says so —
-              silence would be indistinguishable from "not asked". */}
-          <div className={`allergyband${snapshot.allergies.length ? "" : " clear"}`}>
-            <div className="ab-ic" aria-hidden>
-              {snapshot.allergies.length ? <FiAlertTriangle size={16} /> : <FiCheckCircle size={16} />}
-            </div>
-            <div>
-              <div className="ab-lab">{snapshot.allergies.length ? "Allergy alert" : "No known allergies"}</div>
-              <div className="ab-list">
-                {snapshot.allergies.length ? (
-                  snapshot.allergies.map((a, i) => (
-                    <span key={a.name}>
-                      {i > 0 && " · "}
-                      <b>{a.name}</b>
-                      {a.severity ? ` (${a.severity})` : ""}
-                    </span>
-                  ))
-                ) : (
-                  <>Nothing recorded against this patient.</>
-                )}
               </div>
             </div>
           </div>

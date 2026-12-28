@@ -144,6 +144,7 @@ export const API_ENDPOINTS = {
       bookingEntries: (bookingId: string | number) => `/doctor/emr/bookings/${bookingId}/entries`,
       entry: (id: string | number) => `/doctor/emr/entries/${id}`,
       retireEntry: (id: string | number) => `/doctor/emr/entries/${id}/retire`,
+      diagnosisStatus: (id: string | number) => `/doctor/emr/entries/${id}/diagnosis-status`,
       // Structured history + per-category consent (backend migration 057).
       patientHistory: (patientId: string | number) => `/doctor/emr/patients/${patientId}/history`,
       /** Server-filtered, paginated longitudinal timeline of the patient. */
@@ -158,6 +159,14 @@ export const API_ENDPOINTS = {
         `/doctor/access-requests/${requestId}/records/${recordId}/file`,
       patientAccessRequests: (patientId: string | number) => `/doctor/emr/patients/${patientId}/access-requests`,
       cancelAccessRequest: (id: string | number) => `/doctor/access-requests/${id}/cancel`,
+    },
+    // ── Allergy records and prescription safety check (backend migration 061) ─
+    allergies: {
+      catalog: "/doctor/emr/allergy-catalog",
+      patient: (patientId: string | number) => `/doctor/emr/patients/${patientId}/allergies`,
+      record: (patientId: string | number, recordId: string | number) =>
+        `/doctor/emr/patients/${patientId}/allergies/${recordId}`,
+      check: (prescriptionId: string | number) => `/doctor/prescriptions/${prescriptionId}/allergy-check`,
     },
     patientTimeline: (patientId: string | number) => `/doctor/patients/${patientId}/timeline`,
     booking: (id: string | number) => `/doctor/bookings/${id}`,

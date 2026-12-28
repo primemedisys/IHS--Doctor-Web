@@ -63,15 +63,29 @@ export function PrescriptionHistory() {
       ) : (
         <Stack spacing={1.5}>
           {data.map((rx) => (
-            <Card key={rx.id} variant="outlined">
+            <Card
+              key={rx.id}
+              variant="outlined"
+              sx={(t) => ({
+                borderRadius: `${t.tokens.radius.lg}px`,
+                borderColor: "#CFE8D8",
+                borderLeft: "5px solid #16834A",
+                background: "linear-gradient(135deg, #FFFFFF 0%, #EAF7EE 100%)",
+                transition: t.transitions.create(["box-shadow", "transform"], { duration: 150 }),
+                "&:hover": { transform: "translateY(-2px)", boxShadow: "0 6px 16px rgba(22,131,74,0.2)" },
+                "@media (prefers-reduced-motion: reduce)": { transition: "none", "&:hover": { transform: "none" } },
+              })}
+            >
               <CardContent
                 sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, flexWrap: "wrap", cursor: "pointer" }}
                 onClick={() => router.push(ROUTES.dashboard.prescription(rx.id))}
               >
                 <Stack direction="row" spacing={2} sx={{ alignItems: "center", minWidth: 0 }}>
-                  <FiFileText />
+                  <Box sx={{ display: "grid", placeItems: "center", width: 36, height: 36, borderRadius: 2, bgcolor: "#fff", color: "#16834A", border: "1px solid #CFE8D8", flexShrink: 0 }}>
+                    <FiFileText />
+                  </Box>
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 700 }} noWrap>
+                    <Typography sx={{ fontWeight: 700, color: "#12643B" }} noWrap>
                       {rx.patient.name ?? "—"}
                       {rx.rxNumber && (
                         <Typography component="span" variant="body2" color="text.secondary">

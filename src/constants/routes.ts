@@ -44,7 +44,7 @@ export const ROUTES = {
     /** The four full record pages of one patient (clinical-records | medical-reports | diagnosis-records | treatment-summary). */
     emrRecords: (
       patientId: string | number,
-      page: "clinical-dashboard" | "clinical-records" | "medical-reports" | "diagnosis-records" | "treatment-summary" | "medicine-dashboard" | "doctor-comparison" | "reconciliation" | "audit-history",
+      page: "clinical-dashboard" | "clinical-records" | "medical-reports" | "diagnosis-records" | "chronic-conditions" | "treatment-summary" | "medicine-dashboard" | "doctor-comparison" | "reconciliation" | "audit-history",
       bookingId?: string | number | null,
     ) => `/dashboard/workbench/patients/${patientId}/${page}${bookingId ? `?bookingId=${bookingId}` : ""}`,
     /** The doctor's own follow-up categories (docs/follow-up-status). */

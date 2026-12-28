@@ -22,13 +22,13 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { Icon } from "@/components/common/Icon";
 import { ErrorState } from "@/components/feedback";
-import { documentGroupOf, documentKindLabel, fileTypeLabel } from "@/features/records/documentKinds";
+import { documentKindLabel, fileTypeLabel } from "@/features/records/documentKinds";
 import { getErrorMessage } from "@/utils/error";
 import { useMedicalHistory, usePatientDocuments } from "../hooks";
-import { dayLabel, instantLabel } from "../format";
+import { shortDay, shortDay as dayLabel } from "../format";
 import { DocumentViewer, accessChip, downloadDocument, sourceLabel } from "../components/PatientDocuments";
 import { OthersHiddenLine } from "../components/RecordAccess";
-import { RecordsFrame, Section, StatRow, Muted } from "./RecordsKit";
+import { RecordsFrame, Section, StatTile, StatTileRow, DataTable, Muted, type DataColumn } from "./RecordsKit";
 import { TimelinePanel } from "./TimelinePanel";
 import { specialtyOf, visitOf } from "./derive";
 import type { PatientDocument } from "@/types/emr";
@@ -81,59 +81,91 @@ function Body({ patientId }: { patientId: string }) {
       })
     : [];
 
+  const reportColumns: DataColumn<PatientDocument>[] = [
+    { key: "date", header: "Test date", width: "92px", render: (d) => <Typography sx={{ fontWeight: 800, fontSize: 11.5 }}>{d.recordDate ? dayLabel(d.recordDate) : "Not recorded"}</Typography> },
+    {
+      key: "report",
+      header: "Report",
+      width: "30%",
+      render: (d) => (
+        <>
+          <Typography sx={{ fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{d.tag?.trim() || d.originalName || documentKindLabel(d)}</Typography>
+          {d.description && <Typography sx={{ fontSize: 11, color: "text.secondary", lineHeight: 1.35 }}>{d.description}</Typography>}
+        </>
+      ),
+    },
+    { key: "cat", header: "Category", width: "16%", render: (d) => <><Typography sx={{ fontSize: 12 }}>{documentKindLabel(d)}</Typography><Typography sx={{ fontSize: 10.5, color: "text.secondary" }}>{fileTypeLabel(d)}</Typography></> },
+    { key: "doc", header: "Doctor / place", width: "20%", render: (d) => <><Typography sx={{ fontSize: 12 }}>{d.doctorName ? (/^dr/i.test(d.doctorName) ? d.doctorName : `Dr. ${d.doctorName}`) : "—"}</Typography>{d.location && <Typography sx={{ fontSize: 10.5, color: "text.secondary" }}>{d.location}</Typography>}</> },
+    { key: "uploaded", header: "Uploaded", width: "84px", render: (d) => <Typography sx={{ fontSize: 11.5 }}>{d.uploadedAt ? shortDay(d.uploadedAt.slice(0, 10)) : "—"}</Typography> },
+    { key: "access", header: "Access", width: "130px", render: (d) => { const c = accessChip(d); return <Stack spacing={0.4} sx={{ alignItems: "flex-start" }}><Chip size="small" variant="outlined" color={c.color} label={c.label} sx={{ height: 20, fontSize: 10.5 }} /><Chip size="small" variant="outlined" label={sourceLabel(d)} sx={{ height: 20, fontSize: 10.5 }} /></Stack>; } },
+    {
+      key: "act",
+      header: "",
+      width: "78px",
+      render: (d) => {
+        const title = d.tag?.trim() || d.originalName || documentKindLabel(d);
+        return (
+          <Stack direction="row" spacing={0.25}>
+            <Tooltip title="Preview"><IconButton size="small" onClick={() => setViewing(d)} aria-label={`Preview ${title}`}><Icon name="FiEye" /></IconButton></Tooltip>
+            <Tooltip title="Download"><IconButton size="small" onClick={() => void downloadDocument(d, title)} aria-label={`Download ${title}`}><Icon name="FiDownload" /></IconButton></Tooltip>
+          </Stack>
+        );
+      },
+    },
+  ];
+  const advisedColumns: DataColumn<(typeof advised)[number]>[] = [
+    { key: "date", header: "Date", width: "78px", render: (a) => <Typography sx={{ fontWeight: 800, fontSize: 11.5 }}>{dayLabel(a.date)}</Typography> },
+    { key: "test", header: "Test", render: (a) => <Typography sx={{ fontWeight: 700, fontSize: 12.5, lineHeight: 1.3 }}>{a.title}</Typography> },
+    { key: "by", header: "Advised by", render: (a) => <><Typography sx={{ fontSize: 12 }}>{a.doctor}</Typography><Typography sx={{ fontSize: 10.5, color: "text.secondary" }}>{[a.specialties.join(", "), a.bookingId ? `Consultation #${a.bookingId}` : ""].filter(Boolean).join(" · ")}</Typography></> },
+  ];
+
   return (
-    <Stack spacing={2}>
-      <StatRow
-        tone="teal"
-        stats={[
-          { label: "Reports & documents", value: String(docs.length) },
-          { label: "Latest test date", value: dayLabel(latest) },
-          { label: "Categories", value: String(kinds.length) },
-          { label: "Tests advised", value: String(advised.length) },
-        ]}
-      />
+    <Stack spacing={1}>
+      <StatTileRow>
+        <StatTile tone="teal" icon="FiFileText" label="Reports & documents" value={String(docs.length)} />
+        <StatTile tone="blue" icon="FiCalendar" label="Latest test date" value={dayLabel(latest)} />
+        <StatTile tone="purple" icon="FiFolder" label="Categories" value={String(kinds.length)} />
+        <StatTile tone="orange" icon="FiActivity" label="Tests advised" value={String(advised.length)} />
+      </StatTileRow>
       <OthersHiddenLine category="investigations" />
 
-      <Section title="Reports and documents" hint="By test date, newest first. Only documents you are permitted to open are listed.">
-        <Stack direction="row" useFlexGap sx={{ gap: 1, flexWrap: "wrap", mb: 1.25 }}>
-          <TextField fullWidth={false} select size="small" label="Category" value={kind} onChange={(e) => setKind(e.target.value)} sx={{ minWidth: 190 }}>
-            <MenuItem value="">All categories ({docs.length})</MenuItem>
-            {kinds.map(([k, n]) => <MenuItem key={k} value={k}>{k} ({n})</MenuItem>)}
-          </TextField>
-          <TextField fullWidth={false} size="small" type="date" label="Test date from" value={from} onChange={(e) => setFrom(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-          <TextField fullWidth={false} size="small" type="date" label="to" value={to} onChange={(e) => setTo(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-          <TextField fullWidth={false} size="small" label="Search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name, doctor, place" />
-        </Stack>
-        {rows.length === 0 ? (
-          <Muted>{docs.length ? "No documents match these filters." : "No medical reports available that you can open."}</Muted>
-        ) : (
-          <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>
-            {rows.map((d) => <ReportRow key={d.id} d={d} onView={() => setViewing(d)} />)}
-          </Box>
-        )}
-      </Section>
+      <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,1fr) 380px" }, alignItems: "start" }}>
+        <Section title="Reports and documents" dense hint="By test date, newest first. Only documents you are permitted to open are listed.">
+          <Stack direction="row" useFlexGap sx={{ gap: 1, flexWrap: "wrap", mb: 1 }}>
+            <TextField fullWidth={false} select size="small" label="Category" value={kind} onChange={(e) => setKind(e.target.value)} sx={{ minWidth: 170 }}>
+              <MenuItem value="">All categories ({docs.length})</MenuItem>
+              {kinds.map(([k, n]) => <MenuItem key={k} value={k}>{k} ({n})</MenuItem>)}
+            </TextField>
+            <TextField fullWidth={false} size="small" type="date" label="Test date from" value={from} onChange={(e) => setFrom(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            <TextField fullWidth={false} size="small" type="date" label="to" value={to} onChange={(e) => setTo(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            <TextField fullWidth={false} size="small" label="Search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name, doctor, place" />
+          </Stack>
+          <DataTable
+            columns={reportColumns}
+            rows={rows}
+            rowKey={(d) => d.id}
+            minWidth={820}
+            maxHeight="calc(100dvh - 400px)"
+            empty={<Muted>{docs.length ? "No documents match these filters." : "No medical reports available that you can open."}</Muted>}
+          />
+        </Section>
 
-      <Section title="Tests advised" hint="Investigations each doctor requested, with the consultation they were requested in.">
-        {advised.length === 0 ? (
-          <Muted>No investigations have been advised.</Muted>
-        ) : (
-          <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-            {advised.map((a) => (
-              <Box component="li" key={a.id} sx={{ py: 0.75, borderTop: 1, borderColor: "divider", "&:first-of-type": { borderTop: 0 } }}>
-                <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{a.title}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {dayLabel(a.date)} · advised by {a.doctor}{a.specialties.length ? ` (${a.specialties.join(", ")})` : ""}{a.bookingId ? ` · consultation #${a.bookingId}` : ""}
-                </Typography>
-              </Box>
-            ))}
-          </Box>
-        )}
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-          An uploaded report is not tied to the consultation that ordered it in the patient record, so no link is shown or guessed.
-        </Typography>
-      </Section>
+        <Section title="Tests advised" dense hint="Requested by each doctor, with the consultation.">
+          <DataTable
+            columns={advisedColumns}
+            rows={advised}
+            rowKey={(a) => a.id}
+            minWidth={340}
+            maxHeight="calc(100dvh - 400px)"
+            empty={<Muted>No investigations have been advised.</Muted>}
+          />
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>
+            An uploaded report is not tied to the consultation that ordered it, so no link is shown or guessed.
+          </Typography>
+        </Section>
+      </Box>
 
-      <Section title="Investigation & report timeline">
+      <Section title="Investigation & report timeline" dense>
         <TimelinePanel patientId={patientId} defaultGroup="investigations" groups={["investigations"]} />
       </Section>
 
@@ -142,36 +174,3 @@ function Body({ patientId }: { patientId: string }) {
   );
 }
 
-function ReportRow({ d, onView }: { d: PatientDocument; onView: () => void }) {
-  const chip = accessChip(d);
-  const type = fileTypeLabel(d);
-  const title = d.tag?.trim() || d.originalName || documentKindLabel(d);
-  const group = documentGroupOf(d);
-  return (
-    <Box component="li" sx={{ display: "flex", gap: 1.25, px: 1.5, py: 1.1, borderTop: 1, borderColor: "divider", "&:first-of-type": { borderTop: 0 }, alignItems: "flex-start", transition: "background-color 150ms", "&:hover": { bgcolor: "action.hover" } }}>
-      <Box sx={{ width: 34, height: 34, borderRadius: 2, flexShrink: 0, display: { xs: "none", sm: "grid" }, placeItems: "center", bgcolor: "#E3F4F1", color: "#138477" }}>
-        <Icon name={group === "prescriptions" ? "FiFileText" : group === "investigations" ? "FiActivity" : "FiFolder"} />
-      </Box>
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 14, overflowWrap: "anywhere" }}>{title}</Typography>
-        <Typography variant="caption" color="text.secondary" component="div" sx={{ lineHeight: 1.5 }}>
-          {documentKindLabel(d)}
-          {` · ${d.recordDate ? `Test date ${dayLabel(d.recordDate)}` : "Test date not recorded"}`}
-          {d.uploadedAt ? ` · uploaded ${instantLabel(d.uploadedAt).split(",")[0]}` : ""}
-          {d.doctorName ? ` · ${/^dr/i.test(d.doctorName) ? d.doctorName : `Dr. ${d.doctorName}`}` : ""}
-          {d.location ? ` · ${d.location}` : ""}
-          {type ? ` · ${type}` : ""}
-        </Typography>
-        {d.description && <Typography variant="body2" sx={{ mt: 0.25, overflowWrap: "anywhere" }}>{d.description}</Typography>}
-        <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
-          <Chip size="small" variant="outlined" color={chip.color} label={chip.label} />
-          <Chip size="small" variant="outlined" label={sourceLabel(d)} />
-        </Stack>
-      </Box>
-      <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
-        <Tooltip title="Preview"><IconButton size="small" onClick={onView} aria-label={`Preview ${title}`}><Icon name="FiEye" /></IconButton></Tooltip>
-        <Tooltip title="Download"><IconButton size="small" onClick={() => void downloadDocument(d, title)} aria-label={`Download ${title}`}><Icon name="FiDownload" /></IconButton></Tooltip>
-      </Stack>
-    </Box>
-  );
-}

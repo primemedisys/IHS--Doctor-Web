@@ -15,7 +15,6 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import Divider from "@mui/material/Divider";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -159,7 +158,7 @@ export function WorkbenchSummary({
           px: 2,
           py: 1.25,
           alignItems: { sm: "center" },
-          bgcolor: t.palette.mode === "dark" ? alpha(t.palette.common.white, 0.04) : t.palette.grey[50],
+          bgcolor: t.palette.mode === "dark" ? alpha(t.palette.common.white, 0.04) : "#EAF7EE",
           borderBottom: 1,
           borderColor: "divider",
         })}
@@ -190,7 +189,29 @@ export function WorkbenchSummary({
         )}
       </Stack>
 
-      <Stack spacing={1.5} sx={{ p: 2 }} divider={<Divider flexItem />}>
+      <Stack
+        spacing={1.25}
+        sx={{
+          p: 1.5,
+          "& > .MuiBox-root": {
+            p: 1.5,
+            borderRadius: 2.5,
+            border: 1,
+            borderColor: "#CFE8D8",
+            borderLeft: "5px solid #16834A",
+            background: "linear-gradient(135deg, #FFFFFF 0%, #EAF7EE 100%)",
+            transition: "box-shadow 150ms, transform 150ms",
+            "&:hover": { transform: "translateY(-1px)", boxShadow: "0 5px 14px rgba(22,131,74,0.18)" },
+          },
+          "& > .MuiBox-root:nth-of-type(even)": {
+            borderColor: "#B8E4DC",
+            borderLeftColor: "#138477",
+            background: "linear-gradient(135deg, #FFFFFF 0%, #E3F4F1 100%)",
+          },
+          "& .MuiTypography-overline": { color: "#16834A", fontWeight: 800 },
+          "@media (prefers-reduced-motion: reduce)": { "& > .MuiBox-root": { transition: "none", "&:hover": { transform: "none" } } },
+        }}
+      >
         <Box>
           <SectionLabel>Patient</SectionLabel>
           <Box sx={grid(150)}>

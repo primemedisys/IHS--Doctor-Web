@@ -3,6 +3,7 @@
  * backend/src/utils/serializers.js (EMR section). The visit is the booking;
  * "clinic" vs "video" is only the appointment type.
  */
+import type { SnapshotAllergy } from "./appointment";
 
 export type AppointmentType = "clinic" | "video";
 export type VisitStatus = "pending_payment" | "confirmed" | "completed" | "cancelled" | "no_show";
@@ -95,7 +96,7 @@ export interface VitalEntry {
   note: string | null;
   location: string | null;
   values: Partial<Record<VitalKey, number | string | null>>;
-  statuses: Partial<Record<VitalKey, { status: VitalStatus; label?: string }>>;
+  statuses: Partial<Record<VitalKey, { status: VitalStatus; label?: string; reason?: string }>>;
 }
 
 export interface VitalsMatrix {
@@ -157,7 +158,8 @@ export interface EmrIdentity {
   bloodGroup: string;
   address: string | null;
   emergencyContact: { name: string | null; phone: string | null } | null;
-  allergies: { name: string | null; severity: string | null }[];
+  /** ACTIVE allergy records (migration 061). */
+  allergies: SnapshotAllergy[];
   conditions: { name: string | null; diagnosedYear: number | null }[];
   currentMedications: { medicineName: string; dosage: string | null; frequency: string | null }[];
   noKnownAllergies: boolean;
@@ -513,9 +515,9 @@ export interface MedicalHistory {
 // ── Longitudinal timeline (GET /doctor/emr/patients/:id/timeline) ───────────
 export type TimelineEventType =
   | "consultation" | "complaint" | "examination" | "vitals" | "note"
-  | "diagnosis" | "investigation" | "report" | "prescription" | "follow_up";
+  | "diagnosis" | "investigation" | "report" | "prescription" | "follow_up" | "allergy";
 
-export type TimelineGroup = "all" | "consultations" | "diagnoses" | "investigations" | "prescriptions" | "followups";
+export type TimelineGroup = "all" | "consultations" | "diagnoses" | "investigations" | "prescriptions" | "followups" | "allergies" | "diagnoses_allergies";
 
 export interface TimelineEvent {
   id: string;
@@ -573,6 +575,8 @@ export interface TimelineQuery {
   order?: "asc" | "desc";
   page?: number;
   limit?: number;
+  /** Include allergy history events (migration 061). */
+  includeAllergies?: boolean;
 }
 
 export interface PatientTimeline {

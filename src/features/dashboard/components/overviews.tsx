@@ -61,10 +61,10 @@ function Greeting() {
   const name = formatPersonName(profile?.name ?? user?.name).replace(/^dr\.?\s+/i, "");
   return (
     <Box>
-      <Typography variant="h5" component="h1" sx={{ fontWeight: 700, lineHeight: 1.25, fontSize: { xs: 20, md: 22 } }}>
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 800, lineHeight: 1.25, fontSize: { xs: 20, md: 22 }, color: CARD_TONES.blue.heading }}>
         {partOfDay()}{name ? `, Dr. ${name}` : ""}
       </Typography>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: CARD_TONES.blue.fg, fontWeight: 500 }}>
         Here&apos;s your practice overview and patient activity.
       </Typography>
     </Box>
@@ -114,7 +114,7 @@ function ShortcutCard({ item, badge, badgeHint }: { item: DashNavItem; badge?: s
         gap: 0.6,
         px: 0.75,
         py: 1.1,
-        minHeight: 78,
+        minHeight: 72,
         borderRadius: (t) => `${t.tokens.radius.lg}px`,
         textAlign: "center",
         textDecoration: "none",
@@ -122,7 +122,7 @@ function ShortcutCard({ item, badge, badgeHint }: { item: DashNavItem; badge?: s
         borderColor: card.border,
         color: card.heading,
         transition: (t) => t.transitions.create(["border-color", "box-shadow", "transform", "background-color"], { duration: 150 }),
-        "&:hover": { borderColor: card.fg, bgcolor: card.bg, boxShadow: `0 4px 12px ${card.border}` },
+        "&:hover": { borderColor: card.fg, bgcolor: card.bg, transform: "translateY(-2px)", boxShadow: `0 6px 14px ${alpha(card.fg, 0.22)}` },
         "&:focus-visible": { outline: "2px solid", outlineColor: card.fg, outlineOffset: 2 },
         "@media (prefers-reduced-motion: reduce)": { transition: "none", "&:hover": { transform: "none" } },
       }}

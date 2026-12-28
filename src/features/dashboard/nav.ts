@@ -22,10 +22,9 @@ export function dashboardNavForRole(role: UserRole): DashNavItem[] {
   return [
     { label: "Overview", href: ROUTES.dashboard.root, icon: "FiGrid" },
     { label: "My Portfolio", href: ROUTES.dashboard.portfolio, icon: "FiUser" },
-    // The EMR workbench: the doctor's working day + each patient's medical workspace.
+    // Patient Portal: My Patients / Other Patients + each patient's medical workspace.
     { label: "Patient Portal", href: ROUTES.dashboard.workbench, icon: "FiActivity", shortLabel: "Patient Portal", requiresLive: true },
     { label: "Appointments", href: ROUTES.dashboard.appointments, icon: "FiCalendar", requiresLive: true },
-    { label: "My Patients", href: ROUTES.dashboard.patients, icon: "FiUsers", requiresLive: true },
     // The doctor's own follow-up categories (docs/follow-up-status) — sits next
     // to the two screens that render them.
     {

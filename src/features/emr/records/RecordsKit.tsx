@@ -15,26 +15,28 @@ import { useSearchParams } from "next/navigation";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { Icon } from "@/components/common/Icon";
 import { ErrorState, Loading } from "@/components/feedback";
 import { ROUTES } from "@/constants/routes";
+import { AllergyAlertPanel } from "@/features/allergies";
 import { CARD_TONES, type CardTone } from "@/theme/palette";
 import { getErrorMessage } from "@/utils/error";
 import { useEmrWorkspace } from "../hooks";
 import { RecordAccessProvider } from "../components/RecordAccess";
+import { ChronicConditionsButton } from "../components/ChronicConditionsButton";
 import { ageGender, dayLabel, istToday } from "../format";
 import type { EmrIdentity, EmrWorkspace } from "@/types/emr";
 
-export type RecordsPage = "clinical-dashboard" | "clinical-records" | "medical-reports" | "diagnosis-records" | "treatment-summary" | "medicine-dashboard" | "doctor-comparison" | "reconciliation" | "audit-history";
+export type RecordsPage = "clinical-dashboard" | "clinical-records" | "medical-reports" | "diagnosis-records" | "chronic-conditions" | "treatment-summary" | "medicine-dashboard" | "doctor-comparison" | "reconciliation" | "audit-history";
 
 export const PAGES: Record<RecordsPage, { title: string; short: string; icon: string; tone: CardTone; description: string }> = {
   "clinical-dashboard": { title: "Overview", short: "Overview", icon: "FiGrid", tone: "purple", description: "The patient's whole medical journey across doctors — timeline, records and analytics." },
   "medicine-dashboard": { title: "Medicine Timeline", short: "Medicine Timeline", icon: "FiPackage", tone: "blue", description: "Medicine timeline, current medication and doctor-wise prescriptions." },
   "diagnosis-records": { title: "Diagnosis Timeline", short: "Diagnosis Timeline", icon: "FiSearch", tone: "orange", description: "Every diagnosis as each doctor recorded it, and how it developed." },
+  "chronic-conditions": { title: "Chronic Conditions", short: "Chronic Conditions", icon: "FiHeart", tone: "red", description: "Long-term conditions recorded separately from diagnoses, with who recorded each and when." },
   "clinical-records": { title: "Medical Records", short: "Medical Records", icon: "FiClipboard", tone: "purple", description: "Every consultation, by every doctor, with what was recorded in it." },
   "medical-reports": { title: "Investigations", short: "Investigations", icon: "FiFileText", tone: "teal", description: "Laboratory, imaging and other medical documents, by test date." },
   "treatment-summary": { title: "Treatment Summary", short: "Treatment Summary", icon: "FiCheckCircle", tone: "green", description: "Current and previous prescriptions, each with its own prescriber." },
@@ -76,11 +78,6 @@ function StripCell({ label, value, muted }: { label: string; value: string; mute
  */
 function PatientStrip({ patientId, p, lastVisit, compact }: { patientId: string; p: EmrIdentity; lastVisit: string | null; compact?: boolean }) {
   const blood = p.bloodGroup && p.bloodGroup !== "unknown" ? p.bloodGroup : null;
-  const allergy = p.allergies.length
-    ? p.allergies.map((a) => a.name).filter(Boolean).join(", ")
-    : p.noKnownAllergies
-      ? "No known allergies"
-      : "Allergies not recorded";
   return (
     <Paper
       variant="outlined"
@@ -114,14 +111,8 @@ function PatientStrip({ patientId, p, lastVisit, compact }: { patientId: string;
         <StripCell label="Last visit" value={lastVisit ? dayLabel(lastVisit) : "Not recorded"} muted={!lastVisit} />
       </Box>
       <Box sx={{ flex: 1, minWidth: { xs: 0, md: 8 } }} />
-      <Chip
-        size="small"
-        variant="outlined"
-        color={p.allergies.length ? "error" : "default"}
-        icon={<Icon name={p.allergies.length ? "FiAlertTriangle" : "FiShield"} size={13} />}
-        label={allergy}
-        sx={{ maxWidth: "100%", height: 26 }}
-      />
+      <AllergyAlertPanel patientId={patientId} variant="button" readOnly />
+      <ChronicConditionsButton patientId={patientId} />
       <Button
         component={Link}
         href={ROUTES.dashboard.patientTimeline(patientId)}
@@ -169,7 +160,7 @@ export function RecordsFrame({
 
   return (
     <RecordAccessProvider patientId={patientId} access={ws.data.access}>
-      <Stack spacing={compact ? 1 : 2} sx={{ minWidth: 0 }}>
+      <Stack spacing={1} sx={{ minWidth: 0 }}>
         {/* Patient profile strip — the page starts here (no page-level header above it). */}
         <PatientStrip patientId={patientId} p={p} lastVisit={lastVisitOf(ws.data)} compact={compact} />
 
@@ -190,7 +181,7 @@ export function RecordsFrame({
             "& > a": { flexShrink: 0 },
           }}
         >
-          {(Object.keys(PAGES) as RecordsPage[]).map((k) => {
+          {(Object.keys(PAGES) as RecordsPage[]).filter((k) => k !== "chronic-conditions").map((k) => {
             const on = k === page;
             return (
               <Box
@@ -284,6 +275,72 @@ export function Facts({ items }: { items: { k: string; v: ReactNode }[] }) {
           <dd>{f.v || "—"}</dd>
         </Box>
       ))}
+    </Box>
+  );
+}
+
+/** Compact statistic tile: icon, name on the left and the value on the right (saves vertical space). */
+export function StatTile({ tone, icon, label, value }: { tone: CardTone; icon: string; label: string; value: string }) {
+  const t = CARD_TONES[tone];
+  return (
+    <Paper elevation={0} sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.25, py: 0.9, borderRadius: 2, border: 1, borderColor: t.border, bgcolor: "#FFFFFF", boxShadow: "0 2px 8px rgba(16, 24, 40, 0.05)", minWidth: 0 }}>
+      <Box sx={{ width: 32, height: 32, borderRadius: "50%", bgcolor: t.bg, color: t.fg, display: "grid", placeItems: "center", flexShrink: 0 }}>
+        <Icon name={icon} size={15} />
+      </Box>
+      <Typography noWrap title={label} sx={{ flex: 1, minWidth: 0, color: "text.secondary", fontWeight: 600, fontSize: 12.5 }}>{label}</Typography>
+      <Typography sx={{ color: t.heading, fontWeight: 800, fontSize: 17, lineHeight: 1.1, flexShrink: 0, textAlign: "right" }}>{value}</Typography>
+    </Paper>
+  );
+}
+
+/** Responsive grid for StatTile rows. */
+export function StatTileRow({ children, cols = 4 }: { children: ReactNode; cols?: number }) {
+  return <Box sx={{ display: "grid", gap: 0.75, gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", lg: `repeat(${cols}, minmax(0,1fr))` } }}>{children}</Box>;
+}
+
+export interface DataColumn<T> {
+  key: string;
+  header: string;
+  /** CSS width (e.g. "96px", "22%"); omit to share the rest. */
+  width?: string;
+  render: (row: T) => ReactNode;
+}
+
+/**
+ * The record-page table: grey header, bordered cells, scrolls inside its own
+ * frame (so the page itself stays one screen high). Same look as the
+ * Diagnosis history table.
+ */
+export function DataTable<T>({ columns, rows, rowKey, minWidth = 760, maxHeight, onRowClick, empty }: { columns: DataColumn<T>[]; rows: T[]; rowKey: (r: T) => string; minWidth?: number; maxHeight?: string; onRowClick?: (r: T) => void; empty?: ReactNode }) {
+  if (rows.length === 0) return <>{empty ?? <Muted>Nothing recorded.</Muted>}</>;
+  return (
+    <Box sx={{ overflow: "auto", maxHeight, border: 1, borderColor: BORDER, borderRadius: 1.5 }}>
+      <Box
+        component="table"
+        sx={{
+          width: "100%",
+          borderCollapse: "collapse",
+          tableLayout: "fixed",
+          fontSize: 12.5,
+          minWidth,
+          "& th": { position: "sticky", top: 0, zIndex: 1, textAlign: "left", bgcolor: "#F7F8FA", color: "text.secondary", fontWeight: 800, fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.05em", py: 0.9, px: 1.25, whiteSpace: "nowrap", borderBottom: 1, borderLeft: 1, borderColor: BORDER },
+          "& td": { py: 0.9, px: 1.25, borderTop: 1, borderLeft: 1, borderColor: "#EEF0F7", verticalAlign: "middle", overflowWrap: "anywhere" },
+          "& th:first-of-type, & td:first-of-type": { borderLeft: "none" },
+          "& tbody tr": { transition: "background 120ms ease" },
+          "& tbody tr:hover": { bgcolor: "#F8F9FA" },
+          ...(onRowClick ? { "& tbody tr": { cursor: "pointer" } } : {}),
+        }}
+      >
+        <colgroup>{columns.map((c) => <col key={c.key} style={c.width ? { width: c.width } : undefined} />)}</colgroup>
+        <thead><tr>{columns.map((c) => <th key={c.key}>{c.header}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+              {columns.map((c) => <td key={c.key}>{c.render(r)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </Box>
     </Box>
   );
 }

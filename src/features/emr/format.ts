@@ -42,6 +42,13 @@ export function dayLabel(day: string | null | undefined, opts: Intl.DateTimeForm
   });
 }
 
+/** "02-11-26" (dd-mm-yy) from "YYYY-MM-DD" — compact date for tables. */
+export function shortDay(day: string | null | undefined): string {
+  if (!day) return "—";
+  const [y, m, d] = day.slice(0, 10).split("-");
+  return y && m && d ? `${d}-${m}-${y.slice(2)}` : "—";
+}
+
 /** "30 Oct 2026, 10:15 am" for an ISO instant, shown in IST. */
 export function instantLabel(iso: string | null | undefined): string {
   if (!iso) return "—";

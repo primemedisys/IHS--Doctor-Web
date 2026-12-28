@@ -11,6 +11,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import Divider from "@mui/material/Divider";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
@@ -23,6 +24,7 @@ import Switch from "@mui/material/Switch";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
@@ -33,10 +35,22 @@ import { toast } from "sonner";
 import { Icon } from "@/components/common/Icon";
 import { useDebounce } from "@/hooks/useDebounce";
 import { getErrorMessage } from "@/utils/error";
+import { useAllergyTypingNotice } from "@/features/allergies";
 import { emrService } from "../services/emr.service";
 import { useAddEntry, useEntries, useRetireEntry, useUpdateEntry } from "../hooks";
 import { OthersHiddenLine } from "./RecordAccess";
+import { HistoryButton, HistoryDialog } from "./HistoryPopup";
 import { unsavedError, useUnsavedWork } from "./UnsavedWork";
+import {
+  DIAGNOSIS_BODY_SITE_OPTIONS,
+  DIAGNOSIS_CLINICAL_STATUS,
+  DIAGNOSIS_LATERALITY,
+  DIAGNOSIS_PRIORITY,
+  DIAGNOSIS_STAGE_OPTIONS,
+  clinicalStatusLabel,
+  lateralityLabel,
+  priorityLabel,
+} from "../diagnosisOptions";
 import type { AccessCategory } from "@/types/emr";
 import { dayLabel, instantLabel, titleCase } from "../format";
 import type { CategoryDef, ClinicalEntry, DiagnosisHit, EmrCatalog, EmrIdentity, EntryKind, IcdHit, NewEntry } from "@/types/emr";
@@ -96,6 +110,35 @@ const KIND_CATEGORY: Record<EntryKind, AccessCategory> = {
   doctor_note: "doctor_notes",
 };
 
+const PAST_LABEL: Record<EntryKind, string> = {
+  complaint: "Complaints",
+  examination: "Examinations",
+  history: "History",
+  comorbidity: "Comorbidities",
+  diagnosis: "Diagnoses",
+  investigation: "Investigations",
+  doctor_note: "Notes",
+};
+const PAST_TONE: Record<EntryKind, "blue" | "teal" | "purple" | "orange" | "gray"> = {
+  complaint: "blue",
+  examination: "teal",
+  history: "purple",
+  comorbidity: "purple",
+  diagnosis: "orange",
+  investigation: "teal",
+  doctor_note: "gray",
+};
+/** Header of the "name" column of each kind's past-records table. */
+const PAST_NAME_LABEL: Record<EntryKind, string> = {
+  complaint: "Complaint",
+  examination: "Examination",
+  history: "Category",
+  comorbidity: "Condition",
+  diagnosis: "Diagnosis",
+  investigation: "Investigation",
+  doctor_note: "Type",
+};
+
 /**
  * The entries of one kind for this patient, newest first. Rows from the
  * current visit are marked; corrections, publishing and "entered in error"
@@ -119,6 +162,9 @@ function EntryList({
   publishable?: boolean;
 }) {
   const [showRetired, setShowRetired] = useState(false);
+  // The records live in a popup; the page keeps just one button.
+  const [popup, setPopup] = useState(false);
+  const past = PAST_LABEL[kind];
   const q = useEntries(patientId, { kind, includeRetired: showRetired });
   const update = useUpdateEntry(patientId);
   const [editing, setEditing] = useState<ClinicalEntry | null>(null);
@@ -137,78 +183,122 @@ function EntryList({
   return (
     <Box>
       <OthersHiddenLine category={KIND_CATEGORY[kind]} />
-      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 0.5 }}>
+      <Stack direction="row" useFlexGap sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 0.75 }}>
         <Typography variant="caption" color="text.secondary">
-          {rows.length} record{rows.length === 1 ? "" : "s"} · all visits · newest first
+          {rows.length} record{rows.length === 1 ? "" : "s"} · all visits
         </Typography>
+        <HistoryButton label={`View past ${past.toLowerCase()}`} count={rows.length} tone={PAST_TONE[kind]} onClick={() => setPopup(true)} />
+      </Stack>
+      <HistoryDialog open={popup} onClose={() => setPopup(false)} title={`Past ${past.toLowerCase()}`} subtitle={`${rows.length} record${rows.length === 1 ? "" : "s"} · all visits · newest first`} tone={PAST_TONE[kind]} maxWidth="lg">
+      <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 1 }}>
         <FormControlLabel
           control={<Switch size="small" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} />}
           label={<Typography variant="caption">Show entered-in-error</Typography>}
+          sx={{ mr: 0 }}
         />
       </Stack>
-      {!rows.length && (
+      {!rows.length ? (
         <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
           {empty}
         </Typography>
+      ) : (
+        <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: "min(62vh, 560px)", maxWidth: "100%", overflowX: "auto" }}>
+          <Table
+            size="small"
+            stickyHeader
+            sx={{
+              width: "100%",
+              "& td, & th": { px: 1, py: 0.75, fontSize: 12.5, verticalAlign: "top", borderRight: 1, borderColor: "divider" },
+              "& td:last-of-type, & th:last-of-type": { borderRight: 0 },
+              "& th": { bgcolor: "grey.50", borderBottom: 1, fontWeight: 700, color: "text.primary", textTransform: "none", whiteSpace: "nowrap", textAlign: "left" },
+              "& td:first-of-type, & th:first-of-type": { position: "sticky", left: 0, zIndex: 1, bgcolor: "background.paper", borderRight: 1, borderColor: "divider" },
+              "& th:first-of-type": { zIndex: 3 },
+            }}
+          >
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ minWidth: 100 }}>Date</TableCell>
+                <TableCell sx={{ minWidth: 160 }}>{PAST_NAME_LABEL[kind]}</TableCell>
+                <TableCell sx={{ minWidth: 200 }}>Details</TableCell>
+                <TableCell sx={{ minWidth: 150 }}>Recorded By</TableCell>
+                <TableCell sx={{ minWidth: 110 }}>Status</TableCell>
+                <TableCell align="right" sx={{ minWidth: 88 }}>Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((e) => {
+                const retired = e.status === "entered_in_error";
+                const thisVisit = bookingId && e.bookingId === bookingId;
+                const primaryDate = e.recordedOn ?? e.visitDate ?? e.createdAt;
+                const struck = retired ? { textDecoration: "line-through", opacity: 0.6 } : undefined;
+                return (
+                  <TableRow key={e.id} hover>
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{dayLabel(primaryDate)}</Typography>
+                      {e.recordedOn && e.visitDate && e.visitDate !== e.recordedOn && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>visit {dayLabel(e.visitDate)}</Typography>
+                      )}
+                    </TableCell>
+                    <TableCell sx={struck}>
+                      <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                        {head(e)}
+                      </Stack>
+                    </TableCell>
+                    <TableCell sx={struck}>{body(e)}</TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{e.author?.name ?? "Unknown author"}</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>recorded {instantLabel(e.createdAt)}</Typography>
+                      {e.updatedAt !== e.createdAt && !retired && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>corrected</Typography>
+                      )}
+                      {retired && e.retiredReason && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>entered in error: {e.retiredReason}</Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={0.5} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                        {thisVisit && <Chip size="small" color="primary" variant="outlined" label="This visit" sx={{ height: 20 }} />}
+                        {publishable ? (
+                          <Chip size="small" color={e.patientVisible ? "success" : "default"} label={e.patientVisible ? "Published" : "Draft · private"} sx={{ height: 20 }} />
+                        ) : (
+                          !e.patientVisible && <Chip size="small" label="Not shown to patient" sx={{ height: 20 }} />
+                        )}
+                        {retired && <Chip size="small" color="error" variant="outlined" label="Entered in error" sx={{ height: 20 }} />}
+                      </Stack>
+                    </TableCell>
+                    <TableCell align="right">
+                      {!retired && e.isMine && (
+                        <Stack direction="row" spacing={0.25} sx={{ justifyContent: "flex-end" }}>
+                          {publishable && !e.patientVisible && (
+                            <Tooltip title="Publish — the patient will see this note. A published note is final.">
+                              <IconButton size="small" onClick={() => publish(e)} aria-label="Publish note">
+                                <Icon name="FiSend" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          {e.canEdit && (
+                            <Tooltip title="Correct this entry">
+                              <IconButton size="small" onClick={() => setEditing(e)} aria-label="Edit">
+                                <Icon name="FiEdit2" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          <Tooltip title="Mark as entered in error (kept in the record)">
+                            <IconButton size="small" onClick={() => setRetiring(e)} aria-label="Mark as entered in error">
+                              <Icon name="FiSlash" />
+                            </IconButton>
+                          </Tooltip>
+                        </Stack>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
-      <Stack spacing={0.75}>
-        {rows.map((e) => {
-          const retired = e.status === "entered_in_error";
-          const thisVisit = bookingId && e.bookingId === bookingId;
-          return (
-            <Paper
-              key={e.id}
-              variant="outlined"
-              sx={{ p: 1, borderLeft: 3, borderLeftColor: thisVisit ? "primary.main" : "divider", opacity: retired ? 0.6 : 1 }}
-            >
-              <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-                <Box sx={{ flex: 1, minWidth: 0, textDecoration: retired ? "line-through" : "none" }}>
-                  <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-                    {head(e)}
-                    {thisVisit && <Chip size="small" color="primary" variant="outlined" label="This visit" sx={{ height: 20 }} />}
-                    {publishable ? (
-                      <Chip size="small" color={e.patientVisible ? "success" : "default"} label={e.patientVisible ? "Published" : "Draft · private"} sx={{ height: 20 }} />
-                    ) : (
-                      !e.patientVisible && <Chip size="small" label="Not shown to patient" sx={{ height: 20 }} />
-                    )}
-                  </Stack>
-                  <Box sx={{ mt: 0.5 }}>{body(e)}</Box>
-                </Box>
-                {!retired && e.isMine && (
-                  <Stack direction="row" spacing={0.25}>
-                    {publishable && !e.patientVisible && (
-                      <Tooltip title="Publish — the patient will see this note. A published note is final.">
-                        <IconButton size="small" onClick={() => publish(e)} aria-label="Publish note">
-                          <Icon name="FiSend" />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                    {e.canEdit && (
-                      <Tooltip title="Correct this entry">
-                        <IconButton size="small" onClick={() => setEditing(e)} aria-label="Edit">
-                          <Icon name="FiEdit2" />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                    <Tooltip title="Mark as entered in error (kept in the record)">
-                      <IconButton size="small" onClick={() => setRetiring(e)} aria-label="Mark as entered in error">
-                        <Icon name="FiSlash" />
-                      </IconButton>
-                    </Tooltip>
-                  </Stack>
-                )}
-              </Stack>
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-                {e.recordedOn ? `${dayLabel(e.recordedOn)} · ` : ""}
-                {e.author?.name ?? "Unknown author"} · recorded {instantLabel(e.createdAt)}
-                {e.visitDate ? ` · visit ${dayLabel(e.visitDate)}` : ""}
-                {e.updatedAt !== e.createdAt && !retired ? " · corrected" : ""}
-                {retired && e.retiredReason ? ` · entered in error: ${e.retiredReason}` : ""}
-              </Typography>
-            </Paper>
-          );
-        })}
-      </Stack>
+      </HistoryDialog>
       {editing && <EditEntryDialog patientId={patientId} entry={editing} onClose={() => setEditing(null)} />}
       {retiring && <RetireDialog patientId={patientId} entry={retiring} onClose={() => setRetiring(null)} />}
     </Box>
@@ -313,6 +403,8 @@ function DetailLines({ fields, details }: { fields?: { key: string; label: strin
 // ── Chief complaint ──────────────────────────────────────────────────────────
 export function ComplaintsPanel({ patientId, bookingId, canRecord }: SectionProps) {
   const { save, saveAsync, pending } = useAdd(patientId, bookingId);
+  // Starting to type a complaint raises the patient's allergy notification.
+  const { notify: notifyAllergy, dialog: allergyDialog } = useAllergyTypingNotice(patientId);
   const [title, setTitle] = useState("");
   const [duration, setDuration] = useState("");
   const [unit, setUnit] = useState("day");
@@ -342,10 +434,11 @@ export function ComplaintsPanel({ patientId, bookingId, canRecord }: SectionProp
   );
   return (
     <Stack spacing={1}>
+      {allergyDialog}
       <WriteGuard canRecord={canRecord} bookingId={bookingId} />
       {ok && (
         <FormRow>
-          <TextField size="small" label="Complaint" placeholder="e.g. Fever" value={title} onChange={(e) => setTitle(e.target.value)} required />
+          <TextField size="small" label="Complaint" placeholder="e.g. Fever" value={title} onChange={(e) => { setTitle(e.target.value); notifyAllergy("complaint", e.target.value); }} required />
           <Stack direction="row" spacing={0.5}>
             <TextField size="small" label="Since" type="number" value={duration} onChange={(e) => setDuration(e.target.value)} sx={{ width: 90 }} slotProps={{ htmlInput: { min: 1, max: 999 } }} />
             <TextField size="small" select label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} sx={{ flex: 1 }}>
@@ -627,169 +720,367 @@ function DxOptionRow({ o }: { o: DxOption }) {
   if (o.kind === "icd") {
     return (
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {o.hit.title}{" "}
-          <Box component="span" sx={{ fontFamily: "monospace", color: "primary.main" }}>{o.hit.code}</Box>
-        </Typography>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>{o.hit.title}</Typography>
         <Typography variant="caption" color="text.secondary" component="div" noWrap>
-          {[systemLabel(o.hit), o.hit.category, o.hit.description && o.hit.description !== o.hit.title ? o.hit.description : null].filter(Boolean).join(" · ")}
+          {systemLabel(o.hit) || "ICD"}
+          {": "}
+          <Box component="span" sx={{ fontFamily: "monospace", color: "text.primary" }}>{o.hit.code}</Box>
+          {o.hit.category ? ` · ${o.hit.category}` : ""}
         </Typography>
       </Box>
     );
   }
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Typography variant="body2">{o.hit.title}</Typography>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>{o.hit.title}</Typography>
       <Typography variant="caption" color="text.secondary">
-        {o.hit.code ? `${[o.hit.codeSystem, o.hit.code].filter(Boolean).join(" ")} · ` : "No code · "}used {o.hit.uses}×
+        {o.hit.code ? `${[o.hit.codeSystem, o.hit.code].filter(Boolean).join(" ")} · ` : "No ICD code · "}used {o.hit.uses}×
       </Typography>
     </Box>
   );
 }
 
 export function DiagnosisPanel({ patientId, bookingId, canRecord, catalog }: SectionProps) {
-  const [title, setTitle] = useState("");
-  const [code, setCode] = useState("");
-  // The catalogue row the doctor PICKED. Never set without a click: when several
-  // rows match, all are listed and nothing is assigned automatically.
+  // ── Diagnosis source: admin master pick vs. manual entry ──────────────────
+  const [manual, setManual] = useState(false);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<DxOption | null>(null);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualCode, setManualCode] = useState("");
+  // The admin ICD catalogue row the doctor PICKED (never auto-chosen). Null for a manual entry.
   const [picked, setPicked] = useState<IcdHit | null>(null);
+
+  // ── Clinical fields ────────────────────────────────────────────────────────
   const [type, setType] = useState(catalog.diagnosisTypes[0] ?? "provisional");
   const [stage, setStage] = useState("");
+  const [bodySite, setBodySite] = useState("");
+  const [laterality, setLaterality] = useState("not_applicable");
+  const [onsetDate, setOnsetDate] = useState("");
+  const [duration, setDuration] = useState("");
+  const [clinicalStatus, setClinicalStatus] = useState("active");
+  const [priority, setPriority] = useState("routine");
+  const [symptoms, setSymptoms] = useState("");
+  const [evidence, setEvidence] = useState("");
   const [remarks, setRemarks] = useState("");
+  const [followUp, setFollowUp] = useState("");
   const [visible, setVisible] = useState(true);
-  const dq = useDebounce(title.trim(), 300);
-  const cq = useDebounce(code.trim(), 300);
-  const nameIcd = useQuery({ queryKey: ["doctor", "emr", "icd-search", dq], queryFn: () => emrService.searchIcd(dq), enabled: dq.length >= 2 && !picked });
-  const mine = useQuery({ queryKey: ["doctor", "emr", "dx-suggest", dq], queryFn: () => emrService.searchDiagnoses(dq), enabled: dq.length >= 2 && !picked });
-  const codeIcd = useQuery({ queryKey: ["doctor", "emr", "icd-search", cq], queryFn: () => emrService.searchIcd(cq), enabled: cq.length >= 2 && !picked });
-  const { save, saveAsync, pending } = useAdd(patientId, bookingId);
+  const [saving, setSaving] = useState(false);
 
+  const dq = useDebounce(query.trim(), 300);
+  const nameIcd = useQuery({ queryKey: ["doctor", "emr", "icd-search", dq], queryFn: () => emrService.searchIcd(dq), enabled: dq.length >= 2 && !manual });
+  const mine = useQuery({ queryKey: ["doctor", "emr", "dx-suggest", dq], queryFn: () => emrService.searchDiagnoses(dq), enabled: dq.length >= 2 && !manual });
+  const { saveAsync, pending } = useAdd(patientId, bookingId);
+  const update = useUpdateEntry(patientId);
+
+  const icdHits = nameIcd.data ?? [];
+  const mineHits = (mine.data ?? []).filter(
+    (m) => !icdHits.some((i) => i.title.toLowerCase() === m.title.toLowerCase() && (i.code ?? "") === (m.code ?? "")),
+  );
   const nameOptions: DxOption[] = [
-    ...(nameIcd.data ?? []).map((hit) => ({ kind: "icd" as const, hit })),
-    ...(mine.data ?? []).map((hit) => ({ kind: "mine" as const, hit })),
+    ...icdHits.map((hit) => ({ kind: "icd" as const, hit })),
+    ...mineHits.map((hit) => ({ kind: "mine" as const, hit })),
   ];
-  const codeOptions: DxOption[] = (codeIcd.data ?? []).map((hit) => ({ kind: "icd" as const, hit }));
 
-  const choose = (o: DxOption | string | null) => {
-    if (!o || typeof o === "string") return;
-    if (o.kind === "icd") {
-      setTitle(o.hit.title);
-      setCode(o.hit.code);
-      setPicked(o.hit);
-    } else {
-      setTitle(o.hit.title);
-      setCode(o.hit.code ?? "");
-      setPicked(icdFromEarlier(o.hit));
+  const title = manual ? manualTitle : (selected?.hit.title ?? "");
+  const code = manual ? manualCode : (selected?.hit.code ?? "");
+
+  const choose = (o: DxOption | null) => {
+    if (!o) { setSelected(null); setPicked(null); return; }
+    setSelected(o);
+    setPicked(o.kind === "icd" ? o.hit : icdFromEarlier(o.hit));
+  };
+  const toggleManual = (on: boolean) => {
+    setManual(on);
+    setQuery("");
+    setSelected(null);
+    setPicked(null);
+    if (!on) { setManualTitle(""); setManualCode(""); }
+  };
+
+  const reset = () => {
+    setManual(false); setQuery(""); setSelected(null); setManualTitle(""); setManualCode(""); setPicked(null);
+    setStage(""); setBodySite(""); setLaterality("not_applicable"); setOnsetDate(""); setDuration("");
+    setClinicalStatus("active"); setPriority("routine");
+    setSymptoms(""); setEvidence(""); setRemarks(""); setFollowUp(""); setVisible(true);
+  };
+
+  /** Every structured field the form can persist, as the server's `details` map. */
+  const buildDetails = (): Record<string, string> => {
+    const d: Record<string, string> = {};
+    if (stage.trim()) d.stage = stage.trim();
+    if (bodySite.trim()) d.bodySite = bodySite.trim();
+    if (laterality && laterality !== "not_applicable") d.laterality = laterality;
+    if (onsetDate) d.onsetDate = onsetDate;
+    if (duration.trim()) d.duration = duration.trim();
+    if (clinicalStatus) d.clinicalStatus = clinicalStatus;
+    if (priority) d.priority = priority;
+    if (symptoms.trim()) d.symptoms = symptoms.trim();
+    if (evidence.trim()) d.evidence = evidence.trim();
+    if (followUp.trim()) d.followUp = followUp.trim();
+    return d;
+  };
+
+  /**
+   * Save through the existing diagnosis workflow. The create schema accepts only
+   * `stage` inside a diagnosis's details, so the richer clinical fields are then
+   * written with the existing correction endpoint (details is a free JSON map
+   * there). No new master record is ever created from here.
+   *
+   * Returns false only when the core diagnosis was saved but attaching the extra
+   * clinical details failed — the caller must not offer a retry that would file
+   * the same diagnosis twice.
+   */
+  const persist = async (): Promise<boolean> => {
+    const details = buildDetails();
+    const body: NewEntry = {
+      kind: "diagnosis",
+      title: title.trim(),
+      code: code.trim() || null,
+      icdCodeId: picked?.id ?? null,
+      category: type,
+      details: details.stage ? { stage: details.stage } : null,
+      remarks: remarks.trim() || null,
+      patientVisible: visible,
+    };
+    const created = await saveAsync(body);
+    const hasExtras = Object.keys(details).some((k) => k !== "stage");
+    if (!hasExtras) return true;
+    try {
+      await update.mutateAsync({ id: created.id, patch: { details } });
+      return true;
+    } catch {
+      return false;
     }
   };
-  const reset = () => { setTitle(""); setCode(""); setPicked(null); setStage(""); setRemarks(""); };
-  const noCatalogueMatch = dq.length >= 2 && !picked && nameIcd.isSuccess && !nameIcd.data.length;
-  // The ICD code is exactly what the doctor picked or typed — never looked up here.
-  const dxBody = (): NewEntry => ({
-    kind: "diagnosis",
-    title: title.trim(),
-    code: code.trim() || null,
-    icdCodeId: picked?.id ?? null,
-    category: type,
-    details: { stage: stage.trim() || null },
-    remarks: remarks.trim() || null,
-    patientVisible: visible,
-  });
+
+  const draft = Boolean(
+    title.trim() || code.trim() || stage.trim() || bodySite.trim() || onsetDate || duration.trim() ||
+    symptoms.trim() || evidence.trim() || remarks.trim() || followUp.trim() || laterality !== "not_applicable",
+  );
+
   useUnsavedWork(
     "diagnosis",
-    canRecord && bookingId && (title.trim() || code.trim() || stage.trim() || remarks.trim())
+    canRecord && bookingId && draft
       ? {
           label: "Diagnosis",
           sectionId: sectionDom("diagnosis"),
           flush: async () => {
             if (!title.trim()) throw unsavedError("Diagnosis", "enter the diagnosis name, or clear the half-filled form");
-            await saveAsync(dxBody());
+            await persist();
             reset();
           },
         }
       : null,
   );
 
+  const submit = async () => {
+    if (!title.trim()) return;
+    setSaving(true);
+    try {
+      const complete = await persist();
+      if (complete) toast.success("Diagnosis saved");
+      else toast.warning("Diagnosis saved, but the extra clinical details could not be attached.");
+      reset();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const busy = saving || pending || update.isPending;
+
   return (
     <Stack spacing={1}>
       <WriteGuard canRecord={canRecord} bookingId={bookingId} />
       {canRecord && bookingId && (
-        <FormRow>
-          <Autocomplete<DxOption, false, false, true>
-            freeSolo
-            size="small"
-            options={nameOptions}
-            groupBy={(o) => (o.kind === "icd" ? "ICD catalogue" : "Your earlier diagnoses")}
-            getOptionLabel={(o) => (typeof o === "string" ? o : o.hit.title)}
-            getOptionKey={(o) => (typeof o === "string" ? o : dxKey(o))}
-            filterOptions={(x) => x}
-            inputValue={title}
-            loading={nameIcd.isFetching || mine.isFetching}
-            noOptionsText={dq.length < 2 ? "Type at least 2 letters" : "No match in the ICD catalogue or your earlier diagnoses"}
-            onInputChange={(_e, v, reason) => {
-              if (reason !== "input" && reason !== "clear") return;
-              setTitle(v);
-              // Retyping the name un-picks the catalogue row (and its code) — pick again,
-              // so a code can never stay attached to a different diagnosis. Add detail in Remarks.
-              if (picked && v !== picked.title) { setPicked(null); setCode(""); }
-            }}
-            onChange={(_e, v) => choose(v)}
-            renderOption={(props, o) => {
-              const { key, ...rest } = props as typeof props & { key: string };
-              return <li key={key} {...rest}><DxOptionRow o={o} /></li>;
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Diagnosis"
-                required
-                helperText={noCatalogueMatch ? "Not in the ICD catalogue — it will be saved without a catalogue code" : "Search by name or ICD code; pick the matching row"}
+        <Paper variant="outlined" sx={{ p: 1.5, bgcolor: "action.hover" }}>
+          <Stack spacing={1.5}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>New diagnosis</Typography>
+              <FormControlLabel
+                control={<Switch size="small" checked={manual} onChange={(e) => toggleManual(e.target.checked)} />}
+                label={<Typography variant="body2">Add diagnosis manually</Typography>}
+                sx={{ mr: 0 }}
               />
-            )}
-          />
-          <Autocomplete<DxOption, false, false, true>
-            freeSolo
-            size="small"
-            options={codeOptions}
-            getOptionLabel={(o) => (typeof o === "string" ? o : o.hit.code ?? "")}
-            getOptionKey={(o) => (typeof o === "string" ? o : dxKey(o))}
-            filterOptions={(x) => x}
-            inputValue={code}
-            loading={codeIcd.isFetching}
-            noOptionsText={cq.length < 2 ? "Type at least 2 characters" : "No such code in the ICD catalogue"}
-            onInputChange={(_e, v, reason) => {
-              if (reason !== "input" && reason !== "clear") return;
-              setCode(v);
-              // A hand-typed code is not the picked catalogue row any more.
-              if (picked && v.trim().toUpperCase() !== picked.code.toUpperCase()) setPicked(null);
-            }}
-            onChange={(_e, v) => choose(v)}
-            renderOption={(props, o) => {
-              const { key, ...rest } = props as typeof props & { key: string };
-              return <li key={key} {...rest}><DxOptionRow o={o} /></li>;
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="ICD code"
-                placeholder="e.g. M54.5"
-                helperText={picked ? `${systemLabel(picked)} · from the catalogue` : code.trim() ? "Typed by hand — not linked to the catalogue" : undefined}
+            </Stack>
+
+            {/* Section A — Diagnosis information */}
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                Diagnosis information
+              </Typography>
+              <Box sx={{ display: "grid", gap: 1, mt: 0.75, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" } }}>
+                {manual ? (
+                  <>
+                    <TextField
+                      size="small"
+                      label="Diagnosis name"
+                      required
+                      value={manualTitle}
+                      onChange={(e) => setManualTitle(e.target.value)}
+                      helperText="Manual entry — not added to the admin master"
+                      sx={{ gridColumn: { sm: "span 2" } }}
+                    />
+                    <TextField
+                      size="small"
+                      label="ICD code (optional)"
+                      value={manualCode}
+                      onChange={(e) => setManualCode(e.target.value)}
+                      helperText="Typed by hand — not linked to the catalogue"
+                      sx={{ gridColumn: { sm: "span 2", md: "span 1" } }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Autocomplete<DxOption, false, false, false>
+                      size="small"
+                      options={nameOptions}
+                      groupBy={(o) => (o.kind === "icd" ? "Admin ICD & diagnosis master" : "Your earlier diagnoses")}
+                      getOptionLabel={(o) => o.hit.title}
+                      getOptionKey={(o) => dxKey(o)}
+                      filterOptions={(x) => x}
+                      value={selected}
+                      loading={nameIcd.isFetching || mine.isFetching}
+                      noOptionsText={dq.length < 2 ? "Type at least 2 letters" : "No match — use “Add diagnosis manually”"}
+                      onChange={(_e, v) => choose(v)}
+                      onInputChange={(_e, v, reason) => {
+                        setQuery(v);
+                        // Typing a different name un-picks the master row (and its code).
+                        if ((reason === "input" || reason === "clear") && selected && v !== selected.hit.title) {
+                          setSelected(null);
+                          setPicked(null);
+                        }
+                      }}
+                      renderOption={(props, o) => {
+                        const { key, ...rest } = props as typeof props & { key: string };
+                        return <li key={key} {...rest}><DxOptionRow o={o} /></li>;
+                      }}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          label="Diagnosis name"
+                          required
+                          placeholder="Search by name or ICD code"
+                          helperText={picked ? "Selected from the admin master" : "Search the admin-managed diagnosis & ICD master"}
+                        />
+                      )}
+                      sx={{ gridColumn: { sm: "span 2" } }}
+                    />
+                    <TextField
+                      size="small"
+                      label="ICD code"
+                      value={code}
+                      disabled
+                      helperText={picked ? `${systemLabel(picked) || "ICD"}: ${picked.code}` : "Auto-filled from the selected diagnosis"}
+                      sx={{ gridColumn: { sm: "span 2", md: "span 1" } }}
+                    />
+                  </>
+                )}
+
+                <TextField size="small" select label="Diagnosis type" required value={type} onChange={(e) => setType(e.target.value)}>
+                  {catalog.diagnosisTypes.map((t) => <MenuItem key={t} value={t}>{titleCase(t)}</MenuItem>)}
+                </TextField>
+
+                <Autocomplete<string, false, false, true>
+                  freeSolo
+                  size="small"
+                  options={DIAGNOSIS_STAGE_OPTIONS}
+                  value={stage}
+                  onInputChange={(_e, v) => setStage(v)}
+                  onChange={(_e, v) => setStage(v ?? "")}
+                  renderInput={(params) => (
+                    <TextField {...params} label="Stage / severity" helperText="Optional — leave blank if not applicable" />
+                  )}
+                />
+              </Box>
+            </Box>
+
+            <Divider />
+
+            {/* Section B — Clinical details */}
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                Clinical details
+              </Typography>
+              <Box sx={{ display: "grid", gap: 1, mt: 0.75, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" } }}>
+                <Autocomplete<string, false, false, true>
+                  freeSolo
+                  size="small"
+                  options={DIAGNOSIS_BODY_SITE_OPTIONS}
+                  value={bodySite}
+                  onInputChange={(_e, v) => setBodySite(v)}
+                  onChange={(_e, v) => setBodySite(v ?? "")}
+                  renderInput={(params) => <TextField {...params} label="Body site / location" helperText="Optional" />}
+                />
+                <TextField size="small" select label="Laterality" value={laterality} onChange={(e) => setLaterality(e.target.value)}>
+                  {DIAGNOSIS_LATERALITY.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+                </TextField>
+                <TextField
+                  size="small"
+                  type="date"
+                  label="Onset date"
+                  value={onsetDate}
+                  onChange={(e) => setOnsetDate(e.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  helperText="Optional"
+                />
+                <TextField size="small" label="Duration" placeholder="e.g. 3 weeks" value={duration} onChange={(e) => setDuration(e.target.value)} />
+                <TextField size="small" select label="Clinical status" value={clinicalStatus} onChange={(e) => setClinicalStatus(e.target.value)}>
+                  {DIAGNOSIS_CLINICAL_STATUS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+                </TextField>
+                <TextField size="small" select label="Priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
+                  {DIAGNOSIS_PRIORITY.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+                </TextField>
+                <TextField
+                  size="small"
+                  label="Symptoms / clinical findings"
+                  value={symptoms}
+                  onChange={(e) => setSymptoms(e.target.value)}
+                  multiline
+                  minRows={2}
+                  sx={{ gridColumn: { sm: "span 2" } }}
+                />
+                <TextField
+                  size="small"
+                  label="Supporting evidence / investigation findings"
+                  value={evidence}
+                  onChange={(e) => setEvidence(e.target.value)}
+                  multiline
+                  minRows={2}
+                  sx={{ gridColumn: { sm: "span 2" } }}
+                />
+                <TextField
+                  size="small"
+                  label="Doctor's clinical notes"
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  multiline
+                  minRows={2}
+                  sx={{ gridColumn: { md: "span 2" } }}
+                />
+                <TextField
+                  size="small"
+                  label="Follow-up recommendation"
+                  value={followUp}
+                  onChange={(e) => setFollowUp(e.target.value)}
+                  sx={{ gridColumn: { md: "span 2" } }}
+                />
+              </Box>
+            </Box>
+
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+              <FormControlLabel
+                control={<Checkbox checked={visible} onChange={(e) => setVisible(e.target.checked)} />}
+                label={<Typography variant="body2">Show to patient</Typography>}
+                sx={{ mr: 0 }}
               />
-            )}
-          />
-          <TextField size="small" select label="Type" value={type} onChange={(e) => setType(e.target.value)}>
-            {catalog.diagnosisTypes.map((t) => <MenuItem key={t} value={t}>{titleCase(t)}</MenuItem>)}
-          </TextField>
-          <TextField size="small" label="Stage" value={stage} onChange={(e) => setStage(e.target.value)} />
-          <TextField size="small" label="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-          <Stack>
-            <FormControlLabel control={<Checkbox checked={visible} onChange={(e) => setVisible(e.target.checked)} />} label={<Typography variant="body2">Show to patient</Typography>} />
-            <Button variant="contained" startIcon={<Icon name="FiPlus" />} disabled={!title.trim() || pending}
-              onClick={() => save(dxBody(), reset)}>
-              Add diagnosis
-            </Button>
+              <Button variant="contained" startIcon={<Icon name="FiPlus" />} disabled={!title.trim() || busy} onClick={submit}>
+                {busy ? "Saving…" : "Add diagnosis"}
+              </Button>
+            </Stack>
           </Stack>
-        </FormRow>
+        </Paper>
       )}
       <EntryList
         patientId={patientId}
@@ -807,7 +1098,23 @@ export function DiagnosisPanel({ patientId, bookingId, canRecord, catalog }: Sec
             <Chip size="small" variant="outlined" label={titleCase(e.category)} sx={{ height: 20 }} />
           </>
         )}
-        body={(e) => <Text>{[e.details?.stage ? `Stage: ${e.details.stage}` : null, e.remarks].filter(Boolean).join(" · ")}</Text>}
+        body={(e) => {
+          const d = e.details ?? {};
+          const str = (v: unknown) => (v == null || String(v).trim() === "" ? null : String(v));
+          const parts: string[] = [];
+          if (str(d.stage)) parts.push(`Stage: ${str(d.stage)}`);
+          if (str(d.bodySite)) parts.push(`Site: ${str(d.bodySite)}`);
+          if (str(d.laterality)) parts.push(`Laterality: ${lateralityLabel(str(d.laterality))}`);
+          if (str(d.onsetDate)) parts.push(`Onset: ${dayLabel(str(d.onsetDate))}`);
+          if (str(d.duration)) parts.push(`Duration: ${str(d.duration)}`);
+          if (str(d.clinicalStatus)) parts.push(`Status: ${clinicalStatusLabel(str(d.clinicalStatus))}`);
+          if (str(d.priority)) parts.push(`Priority: ${priorityLabel(str(d.priority))}`);
+          if (str(d.symptoms)) parts.push(`Findings: ${str(d.symptoms)}`);
+          if (str(d.evidence)) parts.push(`Evidence: ${str(d.evidence)}`);
+          if (str(d.followUp)) parts.push(`Follow-up: ${str(d.followUp)}`);
+          if (e.remarks) parts.push(`Notes: ${e.remarks}`);
+          return parts.length ? <Text>{parts.join(" · ")}</Text> : null;
+        }}
       />
     </Stack>
   );
