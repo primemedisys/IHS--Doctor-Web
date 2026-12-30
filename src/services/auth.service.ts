@@ -73,7 +73,7 @@ export const authService = {
 
   /** Always resolves the same way — the backend never reveals whether the email exists. */
   async forgotPassword(payload: ForgotPasswordInput): Promise<void> {
-    await api.post(API_ENDPOINTS.auth.forgotPassword, payload);
+    await api.post(API_ENDPOINTS.auth.forgotPassword, { ...payload, audience: "doctor" });
   },
 
   /** Consumes the emailed reset token; the backend revokes all sessions after. */
@@ -97,7 +97,7 @@ export const authService = {
     return data.data;
   },
 
-  async resetPassword(payload: { token: string; password: string }): Promise<void> {
+  async resetPassword(payload: { token: string; password: string; audience?: string }): Promise<void> {
     await api.post(API_ENDPOINTS.auth.resetPassword, payload);
   },
 

@@ -10,7 +10,7 @@ export default function ForgotPasswordPage() {
     <Stack spacing={3}>
       <Stack spacing={0.5}>
         <Typography variant="h5" sx={{ fontWeight: 700 }}>
-          Reset your password
+          Forgot Password?
         </Typography>
         <Typography variant="body2" color="text.secondary">
           Enter your registered email or mobile number and we&apos;ll send you a 6-digit verification code.
