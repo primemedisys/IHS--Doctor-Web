@@ -46,6 +46,12 @@ export function ForgotPasswordForm() {
         </Button>
 
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+          <Link component={NextLink} href="/account-recovery">
+            Unable to access your email? Request Admin Assistance
+          </Link>
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
           Remembered it?{" "}
           <Link component={NextLink} href={ROUTES.auth.login}>
             Back to sign in

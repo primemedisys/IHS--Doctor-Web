@@ -1,3 +1,4 @@
+export { AccountRecovery } from "./AccountRecovery";
 export { LoginForm } from "./LoginForm";
 export { RegisterForm } from "./RegisterForm";
 export { AdminLoginForm } from "./AdminLoginForm";

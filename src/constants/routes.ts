@@ -16,6 +16,7 @@ export const ROUTES = {
     register: "/register",
     forgotPassword: "/forgot-password",
     resetPassword: "/reset-password",
+    accountRecovery: "/account-recovery",
   },
   dashboard: {
     root: "/dashboard",
@@ -80,6 +81,7 @@ export const AUTH_ROUTES: string[] = [
   ROUTES.auth.register,
   ROUTES.auth.forgotPassword,
   ROUTES.auth.resetPassword,
+  ROUTES.auth.accountRecovery,
 ];
 
 /** Doctor-only app — everyone lands on the same dashboard after signing in. */

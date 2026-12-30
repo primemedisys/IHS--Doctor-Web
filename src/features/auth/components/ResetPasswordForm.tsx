@@ -3,18 +3,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
-import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { FiEye, FiEyeOff } from "react-icons/fi";
 import { FormContainer } from "@/components/forms/FormContainer";
-import { RHFTextField } from "@/components/forms/RHFTextField";
 import { ROUTES } from "@/constants/routes";
+import { PasswordFields } from "./PasswordFields";
 import { useResetPassword } from "../hooks/useResetPassword";
 import { resetPasswordSchema, type ResetPasswordInput } from "../schemas";
 
@@ -24,7 +20,6 @@ import { resetPasswordSchema, type ResetPasswordInput } from "../schemas";
  */
 export function ResetPasswordForm({ token }: { token: string }) {
   const reset = useResetPassword();
-  const [showPassword, setShowPassword] = useState(false);
 
   const methods = useForm<ResetPasswordInput>({
     resolver: zodResolver(resetPasswordSchema),
@@ -48,35 +43,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <FormContainer methods={methods} onSubmit={(values) => reset.mutate(values)}>
       <Stack spacing={2.5}>
-        <RHFTextField<ResetPasswordInput>
-          name="password"
-          label="New password"
-          type={showPassword ? "text" : "password"}
-          autoComplete="new-password"
-          autoFocus
-          helperText="At least 8 characters, one uppercase and one number"
-          slotProps={{
-            input: {
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    onClick={() => setShowPassword((v) => !v)}
-                    edge="end"
-                  >
-                    {showPassword ? <FiEyeOff /> : <FiEye />}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            },
-          }}
-        />
-        <RHFTextField<ResetPasswordInput>
-          name="confirmPassword"
-          label="Confirm new password"
-          type="password"
-          autoComplete="new-password"
-        />
+        <PasswordFields />
 
         <Button type="submit" size="large" variant="contained" loading={reset.isPending} fullWidth>
           Set new password
