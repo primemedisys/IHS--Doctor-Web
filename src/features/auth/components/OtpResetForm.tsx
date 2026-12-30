@@ -3,8 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Step from "@mui/material/Step";
@@ -15,7 +13,6 @@ import { useMutation } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { FiEye, FiEyeOff } from "react-icons/fi";
 import { FormContainer } from "@/components/forms/FormContainer";
 import { RHFTextField } from "@/components/forms/RHFTextField";
 import { ROUTES } from "@/constants/routes";
@@ -31,6 +28,7 @@ import {
   type OtpIdentifierInput,
   type OtpTarget,
 } from "../schemas";
+import { PasswordFields } from "./PasswordFields";
 
 type Stage = "identify" | "code" | "password" | "done";
 const STEPS: Stage[] = ["identify", "code", "password"];
@@ -66,7 +64,6 @@ export function OtpResetForm({ onUseLink }: { onUseLink: () => void }) {
   const [target, setTarget] = useState<OtpTarget | null>(null);
   const [resetToken, setResetToken] = useState("");
   const [cooldown, setCooldown] = useState(0);
-  const [showPassword, setShowPassword] = useState(false);
   const [channelError, setChannelError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -111,7 +108,7 @@ export function OtpResetForm({ onUseLink }: { onUseLink: () => void }) {
   });
 
   const resetPassword = useMutation({
-    mutationFn: (values: NewPasswordInput) => authService.resetPassword({ token: resetToken, password: values.password }),
+    mutationFn: (values: NewPasswordInput) => authService.resetPassword({ token: resetToken, password: values.password, audience: "doctor" }),
     onSuccess: () => setStage("done"),
     onError: (error) => passwordForm.setError("password", { message: getErrorMessage(error) }),
   });
@@ -162,7 +159,7 @@ export function OtpResetForm({ onUseLink }: { onUseLink: () => void }) {
               autoFocus
             />
             <Button type="submit" size="large" variant="contained" loading={requestCode.isPending} fullWidth>
-              Send verification code
+              Continue
             </Button>
           </Stack>
         </FormContainer>
@@ -173,7 +170,7 @@ export function OtpResetForm({ onUseLink }: { onUseLink: () => void }) {
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
               If {maskTarget(target)} belongs to a doctor account, we&apos;ve sent a 6-digit code {byEmail ? "by email" : "by SMS"}.
-              The code expires in 10 minutes.
+              The code expires in 5 minutes.
             </Typography>
             <RHFTextField<OtpCodeInput>
               name="otp"
@@ -206,41 +203,19 @@ export function OtpResetForm({ onUseLink }: { onUseLink: () => void }) {
       {stage === "password" && (
         <FormContainer methods={passwordForm} onSubmit={(v) => resetPassword.mutate(v)}>
           <Stack spacing={2}>
-            <RHFTextField<NewPasswordInput>
-              name="password"
-              label="New password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              helperText="At least 8 characters, with an uppercase letter and a number."
-              autoFocus
-              slotProps={{
-                input: {
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        aria-label={showPassword ? "Hide password" : "Show password"}
-                        onClick={() => setShowPassword((s) => !s)}
-                        edge="end"
-                      >
-                        {showPassword ? <FiEyeOff /> : <FiEye />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-            <RHFTextField<NewPasswordInput>
-              name="confirmPassword"
-              label="Confirm new password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-            />
+            <PasswordFields />
             <Button type="submit" size="large" variant="contained" loading={resetPassword.isPending} fullWidth>
               Update password
             </Button>
           </Stack>
         </FormContainer>
       )}
+
+      <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+        <Link component={NextLink} href="/account-recovery">
+          Unable to access your email? Request Admin Assistance
+        </Link>
+      </Typography>
 
       <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
         <Link component="button" type="button" onClick={onUseLink}>
